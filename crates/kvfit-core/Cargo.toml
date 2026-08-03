@@ -1,0 +1,14 @@
+[package]
+name = "kvfit-core"
+description = "Pure-Rust, WASM-safe KV-cache memory budgeter, roofline model, and continuous-batching DES engine for vLLM and SGLang"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

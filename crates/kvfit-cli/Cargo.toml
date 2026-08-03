@@ -1,0 +1,19 @@
+[package]
+name = "kvfit-cli"
+description = "CLI for queueing-theoretic vLLM/SGLang capacity sizing, KV-cache budgeting, and live bursty SSE profiling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "kvfit"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+kvfit-core = { path = "../kvfit-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
