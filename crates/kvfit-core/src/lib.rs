@@ -6,8 +6,14 @@
 
 #![forbid(unsafe_code)]
 #![warn(clippy::all, clippy::pedantic)]
+// Intentional crate-wide allow: structs like `MemoryConfig` and `GpuSpec` live in
+// domain-named modules (`memory`, `hardware`) for ergonomic flat re-exports.
+#![allow(clippy::module_name_repetitions)]
 
 pub mod error;
+pub mod hardware;
+pub mod memory;
+pub mod model;
 
 use error::KvfitError;
 use serde::{Deserialize, Serialize};
