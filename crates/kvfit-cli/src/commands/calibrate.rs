@@ -1,0 +1,162 @@
+//! `kvfit calibrate` subcommand: <30s 3-point live micro-probe fitting `(eta_c, eta_m, t_sched_ms)`.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use clap::Args;
+use kvfit_core::hardware::{lookup_gpu, CalibrationProfile};
+use kvfit_core::memory::{MemoryBudget, MemoryConfig};
+use kvfit_core::prefix::tokenize_approx;
+use kvfit_core::roofline::{fit_calibration, CalibrationObservation};
+use kvfit_core::sim::metrics::QuantileSummary;
+
+use crate::commands::bench::send_sse_request;
+use crate::hf_fetch::load_model_spec;
+use crate::OutputFormat;
+
+/// CLI arguments for `kvfit calibrate`.
+#[derive(Debug, Args)]
+pub struct CalibrateArgs {
+    /// OpenAI-compatible base URL (e.g. `http://127.0.0.1:8000/v1`).
+    #[arg(long)]
+    pub url: String,
+
+    /// Model HF repo ID or local `config.json` path.
+    #[arg(long)]
+    pub model: String,
+
+    /// Target GPU from built-in catalog.
+    #[arg(long, default_value = "H100-80GB-SXM")]
+    pub gpu: String,
+
+    /// Tensor parallelism degree.
+    #[arg(long, default_value_t = 1)]
+    pub tp: u32,
+
+    /// Output path for the fitted `.kvfit-cal.json` calibration profile.
+    #[arg(long, default_value = ".kvfit-cal.json")]
+    pub out: PathBuf,
+
+    /// Optional time-scale divisor when calibrating against an accelerated `kvfit mock-server`.
+    #[arg(long, default_value_t = 1.0)]
+    pub time_scale: f64,
+
+    /// Output format.
+    #[arg(long, value_enum, default_value_t = OutputFormat::Table)]
+    pub format: OutputFormat,
+}
+
+/// Runs the 3-point calibration probe and returns the fitted [`CalibrationProfile`].
+///
+/// # Errors
+///
+/// Returns an error string if probes fail or calibration cannot be fitted.
+#[allow(clippy::cast_possible_truncation)]
+pub async fn execute_calibrate(args: &CalibrateArgs) -> Result<CalibrationProfile, String> {
+    let loaded = load_model_spec(&args.model, false).await?;
+    let gpu = lookup_gpu(&args.gpu).map_err(|err| err.to_string())?;
+    let mem_cfg = MemoryConfig::default_for_model(&loaded.spec, args.tp);
+    let budget = MemoryBudget::compute(&loaded.spec, &gpu, &mem_cfg).map_err(|e| e.to_string())?;
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .build()
+        .map_err(|err| format!("failed to build HTTP client: {err}"))?;
+    let inv_scale = 1.0 / args.time_scale.clamp(1e-4, 10.0);
+
+    // Probe 1: B=1 short unique prompt, 32 output tokens -> single-request decode TPOT.
+    let short_prompt = unique_token_prompt(101, 128);
+    let short_len = tokenize_approx(&short_prompt).len() as u32;
+    let p1 = send_sse_request(&client, &args.url, &loaded.model_id, &short_prompt, 32).await?;
+    let short_decode_tpot_ms = (p1.tpot_ms * inv_scale).max(0.01);
+
+    // Probe 2: B=1 long unique prompt (~2048 tokens), 4 output tokens -> prefill TTFT.
+    let long_prompt = unique_token_prompt(202, 2048);
+    let long_len = tokenize_approx(&long_prompt).len() as u32;
+    let p2 = send_sse_request(&client, &args.url, &loaded.model_id, &long_prompt, 4).await?;
+    let long_prefill_ttft_ms = (p2.ttft_ms * inv_scale).max(0.1);
+
+    // Probe 3: B=16 concurrent unique decode requests -> batched decode TPOT.
+    let batch_size: u32 = 16;
+    let mut handles = Vec::with_capacity(batch_size as usize);
+    let mut batch_prompt_len = 256_u32;
+    for i in 0..batch_size {
+        let prompt = unique_token_prompt(300 + u64::from(i), 256);
+        if i == 0 {
+            batch_prompt_len = tokenize_approx(&prompt).len() as u32;
+        }
+        let c = client.clone();
+        let u = args.url.clone();
+        let m = loaded.model_id.clone();
+        handles.push(tokio::spawn(async move {
+            send_sse_request(&c, &u, &m, &prompt, 32).await
+        }));
+    }
+    let mut batch_tpots = Vec::new();
+    for h in handles {
+        if let Ok(Ok(sample)) = h.await {
+            batch_tpots.push(sample.tpot_ms * inv_scale);
+        }
+    }
+    if batch_tpots.is_empty() {
+        return Err("all concurrent batch probe requests failed".to_owned());
+    }
+    let batch_decode_tpot_ms = QuantileSummary::from_samples(&mut batch_tpots)
+        .p50_ms
+        .max(0.01);
+
+    let obs = CalibrationObservation {
+        short_prompt_tokens: short_len,
+        short_decode_tpot_ms,
+        long_prompt_tokens: long_len,
+        long_prefill_ttft_ms,
+        batch_size,
+        batch_context_tokens: batch_prompt_len + 16,
+        batch_decode_tpot_ms,
+    };
+
+    let note = format!(
+        "calibrated against {} ({} on {})",
+        args.url, loaded.model_id, gpu.name
+    );
+    let profile = fit_calibration(&loaded.spec, &gpu, &mem_cfg, &budget, obs, Some(note))
+        .map_err(|e| e.to_string())?;
+
+    let json = serde_json::to_string_pretty(&profile)
+        .map_err(|err| format!("failed serializing calibration profile: {err}"))?;
+    fs::write(&args.out, &json)
+        .map_err(|err| format!("failed writing {}: {err}", args.out.display()))?;
+
+    Ok(profile)
+}
+
+/// CLI entrypoint for `kvfit calibrate`.
+///
+/// # Errors
+///
+/// Returns an error string if calibration fails.
+pub async fn run_calibrate(args: CalibrateArgs) -> Result<String, String> {
+    let profile = execute_calibrate(&args).await?;
+    match args.format {
+        OutputFormat::Json => serde_json::to_string_pretty(&profile)
+            .map_err(|err| format!("failed serializing calibration output: {err}")),
+        OutputFormat::Table => Ok(format!(
+            "kvfit calibrate complete -> {}\n  eta_c:      {:.2}\n  eta_m:      {:.2}\n  t_sched_ms: {:.2} ms\n  usage:      kvfit size {} --calibration {}",
+            args.out.display(),
+            profile.eta_c,
+            profile.eta_m,
+            profile.t_sched_ms,
+            args.model,
+            args.out.display()
+        )),
+    }
+}
+
+fn unique_token_prompt(seed: u64, approx_words: usize) -> String {
+    let mut words = Vec::with_capacity(approx_words);
+    for i in 0..approx_words {
+        words.push(format!("w{seed}k{i}"));
+    }
+    words.join(" ")
+}
