@@ -754,6 +754,7 @@ name = "kvfit-wasm"
 version = "0.1.0"
 dependencies = [
  "kvfit-core",
+ "serde",
  "serde_json",
  "wasm-bindgen",
 ]
