@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>kvfit — Queueing-Theoretic vLLM &amp; SGLang Capacity Sizer</title>
+  <link rel="stylesheet" href="./kvfit.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>kvfit</h1>
+        <p class="subtitle">Queueing-theoretic vLLM / SGLang capacity sizer, PagedAttention KV-cache budgeter, and bursty saturation cliff simulator (Rust + WebAssembly)</p>
+      </div>
+      <div class="meta-links">
+        <span id="wasm-status" class="badge">Loading WASM...</span>
+        <a href="https://github.com/HammingLabs/kvfit" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <section class="panel controls-panel" aria-label="Sizing parameters">
+      <h2>Model &amp; Hardware</h2>
+
+      <div class="field">
+        <label for="preset-select">Preset Model</label>
+        <select id="preset-select"></select>
+      </div>
+
+      <div class="field">
+        <label for="hf-repo-input">Or Fetch Hugging Face Repo <code>config.json</code></label>
+        <div class="inline-row">
+          <input id="hf-repo-input" type="text" placeholder="e.g. Qwen/Qwen3-32B" />
+          <button id="hf-fetch-btn" type="button">Fetch</button>
+        </div>
+      </div>
+
+      <details class="config-drawer">
+        <summary>Paste / Inspect Raw <code>config.json</code></summary>
+        <textarea id="raw-config-input" rows="8" spellcheck="false"></textarea>
+      </details>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="gpu-select">GPU</label>
+          <select id="gpu-select"></select>
+        </div>
+        <div class="field">
+          <label for="tp-select">Tensor Parallel (TP)</label>
+          <select id="tp-select">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="8">8</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="weight-dtype-select">Weight Dtype</label>
+          <select id="weight-dtype-select">
+            <option value="auto" selected>Auto (from config)</option>
+            <option value="bf16">BF16 (2 B)</option>
+            <option value="fp8">FP8 (1 B)</option>
+            <option value="int8">INT8 (~1.04 B)</option>
+            <option value="int4">INT4-g128 (~0.54 B)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="kv-dtype-select">KV Cache Dtype</label>
+          <select id="kv-dtype-select">
+            <option value="bf16">BF16 (2 B)</option>
+            <option value="fp8" selected>FP8 (1 B)</option>
+            <option value="int4">INT4 (0.55 B)</option>
+          </select>
+        </div>
+      </div>
+
+      <h2>Workload &amp; Burstiness</h2>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="prompt-tokens">Mean Prompt Tokens</label>
+          <input id="prompt-tokens" type="number" min="16" max="131072" value="4096" />
+        </div>
+        <div class="field">
+          <label for="output-tokens">Mean Output Tokens</label>
+          <input id="output-tokens" type="number" min="4" max="32768" value="512" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="rps-input">Target RPS (&lambda;)</label>
+          <input id="rps-input" type="number" min="0.1" max="500" step="0.1" value="2.0" />
+        </div>
+        <div class="field">
+          <label for="prefix-hit">Prefix Hit Rate (<span id="prefix-hit-val">50%</span>)</label>
+          <input id="prefix-hit" type="range" min="0" max="0.95" step="0.05" value="0.50" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="burstiness-slider">Arrival Burstiness c<sub>a</sub><sup>2</sup>: <strong id="burstiness-val">4.0</strong> (0 = Uniform, 1 = Poisson, 4&ndash;16 = Agentic Burst)</label>
+        <input id="burstiness-slider" type="range" min="0" max="16" step="0.5" value="4.0" />
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="sla-ttft">p99 TTFT SLA (ms)</label>
+          <input id="sla-ttft" type="number" min="50" max="30000" step="50" value="800" />
+        </div>
+        <div class="field">
+          <label for="sla-tpot">p99 TPOT SLA (ms)</label>
+          <input id="sla-tpot" type="number" min="5" max="1000" step="5" value="40" />
+        </div>
+      </div>
+
+      <p class="prior-note">Uncalibrated roofline priors (<code>eta_c=0.55</code>, <code>eta_m=0.72</code>, <code>t_sched=0.35ms</code>). Run <code>kvfit calibrate</code> against your endpoint to fit measured hardware curves.</p>
+    </section>
+
+    <section class="results-column" aria-label="Sizing outputs">
+      <div id="error-banner" class="error-banner" hidden></div>
+
+      <div class="kpi-grid" id="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Available KV Pool / Rank</span>
+          <strong class="kpi-value" id="kpi-kv">--</strong>
+          <span class="kpi-sub" id="kpi-blocks">--</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Bursty SLA Cliff</span>
+          <strong class="kpi-value" id="kpi-bursty-cliff">--</strong>
+          <span class="kpi-sub" id="kpi-uniform-cliff">--</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Min GPUs (Bursty SLA)</span>
+          <strong class="kpi-value" id="kpi-gpus">--</strong>
+          <span class="kpi-sub" id="kpi-cost">--</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Target p99 TTFT / Preemptions</span>
+          <strong class="kpi-value" id="kpi-ttft">--</strong>
+          <span class="kpi-sub" id="kpi-preempt">--</span>
+        </article>
+      </div>
+
+      <div id="warnings-box" class="warnings-box" hidden></div>
+
+      <section class="panel">
+        <h2>Per-GPU VRAM &amp; PagedAttention KV Budget</h2>
+        <div id="vram-chart" class="svg-wrap"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Uniform (c<sub>a</sub><sup>2</sup>=0) vs. Bursty p99 TTFT Saturation Cliff</h2>
+        <div id="cliff-chart" class="svg-wrap"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Recommended Serving Commands</h2>
+        <div class="cmd-block">
+          <div class="cmd-header">
+            <span>vLLM</span>
+            <button type="button" class="copy-btn" data-copy-target="vllm-cmd">Copy</button>
+          </div>
+          <pre id="vllm-cmd"></pre>
+        </div>
+        <div class="cmd-block">
+          <div class="cmd-header">
+            <span>SGLang</span>
+            <button type="button" class="copy-btn" data-copy-target="sglang-cmd">Copy</button>
+          </div>
+          <pre id="sglang-cmd"></pre>
+        </div>
+        <div class="cmd-block">
+          <div class="cmd-header">
+            <span>Live Verification (CLI)</span>
+            <button type="button" class="copy-btn" data-copy-target="bench-cmd">Copy</button>
+          </div>
+          <pre id="bench-cmd"></pre>
+        </div>
+        <ul id="rationale-list" class="rationale-list"></ul>
+      </section>
+    </section>
+  </main>
+
+  <script type="module" src="./kvfit.js"></script>
+</body>
+</html>
