@@ -11,7 +11,7 @@ env:
 
 jobs:
   check:
-    name: Build, Lint & Test (${{ matrix.os }})
+    name: Build, Lint, Test & Perf (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -40,5 +40,12 @@ jobs:
       - name: Run workspace tests
         run: cargo test --workspace
 
-      - name: Check WASM target
-        run: cargo check -p kvfit-wasm --target wasm32-unknown-unknown
+      - name: Run release DES performance gate (10k requests < 50ms)
+        run: cargo test --release -p kvfit-core --test des_perf -- --nocapture
+
+      - name: Build WASM release and verify gzipped size < 250 KB
+        run: |
+          cargo build -p kvfit-wasm --target wasm32-unknown-unknown --profile wasm-release
+          GZ_BYTES=$(gzip -c target/wasm32-unknown-unknown/wasm-release/kvfit_wasm.wasm | wc -c | tr -d ' ')
+          echo "kvfit_wasm.wasm gzipped size: ${GZ_BYTES} bytes"
+          test "${GZ_BYTES}" -lt 256000
