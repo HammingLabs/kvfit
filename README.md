@@ -70,7 +70,7 @@ When an LLM reads a prompt and writes a reply token by token, it remembers earli
 
 Older calculators assume every model stores KV cache the same way. Modern models differ dramatically:
 
-![Exact KV-cache memory for one 8,192-token request across modern LLM architectures](assets/kv-cache-architectures.svg)
+![Exact KV-cache memory for one 8,192-token request across modern LLM architectures](assets/kv-cache-memory-comparison.svg)
 
 - **DeepSeek MLA (DeepSeek-V2, V3, R1):** Compresses KV states into a shared 512-dim latent vector plus a 64-dim RoPE key per layer — **56.9x smaller** than standard Multi-Head Attention. Under standard Tensor Parallelism (TP=8 without Data-Parallel Attention), every GPU keeps a full copy of that latent vector rather than sharding it by 8.
 - **Explicit head dimensions (Qwen3-32B, Qwen3-30B-A3B, Gemma-3):** Qwen3-32B has hidden size 5,120 and 64 heads (`5120 / 64 = 80`), yet explicitly sets `head_dim = 128`. Calculators that ignore `head_dim` undercount KV cache by 37.5%.
@@ -83,7 +83,7 @@ Reading a prompt (**prefill**) is usually limited by GPU compute speed (TFLOPS) 
 
 Think of a highway toll booth: cars arriving smoothly one every 500 ms (uniform benchmark, `c_a^2 = 0`) never back up until the booth is nearly 100% full. Real coding agents and RAG fan-outs arrive in clumps (`c_a^2 = 4` to `16`). By Kingman's queueing formula, waiting time grows linearly with `(c_a^2 + c_s^2) / 2` — and once a burst fills 100% of KV blocks, vLLM evicts the newest active request (LIFO) and later recomputes its entire prompt, triggering a steep nonlinear cliff:
 
-![Uniform vs. Bursty p99 TTFT saturation cliff on Qwen3-30B-A3B and H100](assets/uniform-vs-bursty-cliff.svg)
+![Uniform vs. Bursty p99 TTFT saturation cliff on Qwen3-30B-A3B and H100](assets/bursty-latency-cliff.svg)
 
 ### 3. Prefix Caching & Silent Breakage
 
@@ -107,7 +107,7 @@ Key entrypoints if you want to read the implementation:
 
 Inside `sim/scheduler.rs`, the simulator jumps directly between GPU steps and request arrivals using pre-allocated arenas and O(1) active-sequence tracking (simulating 10,000 continuous-batching requests in **under 10 ms** in release builds with deterministic `ChaCha8Rng` seeds):
 
-![Compact horizontal diagram of the continuous-batching discrete-event scheduler loop](assets/scheduler-loop.svg)
+![Compact horizontal diagram of the continuous-batching discrete-event scheduler loop](assets/des-scheduler-loop.svg)
 
 ---
 
@@ -126,7 +126,11 @@ kvfit size fixtures/configs/deepseek-v3.json \
 # Extract key fields as JSON
 kvfit size fixtures/configs/qwen3-32b.json \
   --gpu H100-80GB-SXM --kv-dtype fp8 --format json \
-  | jq '{fits: .memory.fits, blocks: .memory.total_kv_blocks, cliff_rps: .cliff.bursty_cliff_rps}'
+  | jq '{
+      fits: .memory.fits,
+      blocks: .memory.total_kv_blocks,
+      cliff_rps: .cliff.bursty_cliff_rps
+    }'
 ```
 
 ### 2. Calibrate on Your Real GPU in 30 Seconds (`kvfit calibrate`)
@@ -160,8 +164,10 @@ kvfit mock-server fixtures/configs/qwen3-32b.json \
   --gpu H100-80GB-SXM --port 8000 --time-scale 0.2 --simulate-prefix-cache off
 
 # Terminal 2: watch kvfit bench detect the missing prefix cache
-kvfit bench --url http://127.0.0.1:8000/v1 --model Qwen/Qwen3-32B \
-  --prompts fixtures/traces/rag_shared_prefix.jsonl --rps 8.0 --arrival uniform --num-requests 10
+kvfit bench \
+  --url http://127.0.0.1:8000/v1 --model Qwen/Qwen3-32B \
+  --prompts fixtures/traces/rag_shared_prefix.jsonl \
+  --rps 8.0 --arrival uniform --num-requests 10
 ```
 
 ---
