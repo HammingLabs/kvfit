@@ -60,6 +60,7 @@ pub async fn execute_calibrate(args: &CalibrateArgs) -> Result<CalibrationProfil
     let budget = MemoryBudget::compute(&loaded.spec, &gpu, &mem_cfg).map_err(|e| e.to_string())?;
 
     let client = reqwest::Client::builder()
+        .tcp_nodelay(true)
         .timeout(Duration::from_secs(120))
         .build()
         .map_err(|err| format!("failed to build HTTP client: {err}"))?;

@@ -243,6 +243,7 @@ pub async fn execute_bench(args: &BenchArgs) -> Result<BenchReport, String> {
     );
 
     let client = reqwest::Client::builder()
+        .tcp_nodelay(true)
         .timeout(Duration::from_secs(120))
         .build()
         .map_err(|err| format!("failed to build HTTP client: {err}"))?;

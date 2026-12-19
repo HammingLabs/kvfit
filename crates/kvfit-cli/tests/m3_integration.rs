@@ -71,12 +71,13 @@ async fn bench_detects_prefix_cache_mismatch_when_server_disables_apc() {
     let gpu = lookup_gpu("H100-80GB-SXM").expect("H100 exists");
     let mem_cfg = MemoryConfig::default_for_model(&model, 1);
 
-    // Build an 80%-shared-prefix corpus in a temporary JSONL file.
-    let shared = "context_token ".repeat(640);
+    // Build an 80%-shared-prefix corpus (~3,000 shared tokens) in a temporary JSONL file
+    // so cold vs. warm TTFT separation stays well above Linux CI VM scheduling jitter.
+    let shared = "context_token ".repeat(1000);
     let mut lines = Vec::new();
     for i in 0..8 {
         let prompt = format!("{shared} unique_tail_question_{i} extra_words_{i}");
-        lines.push(format!(r#"{{"prompt":"{prompt}","max_tokens":8}}"#));
+        lines.push(format!(r#"{{"prompt":"{prompt}","max_tokens":6}}"#));
     }
     let tmp_trace = std::env::temp_dir().join("kvfit_m3_prefix_audit.jsonl");
     std::fs::write(&tmp_trace, lines.join("\n")).expect("write temp trace");
@@ -91,7 +92,7 @@ async fn bench_detects_prefix_cache_mismatch_when_server_disables_apc() {
             gpu: gpu.clone(),
             memory: mem_cfg.clone(),
             calibration: CalibrationProfile::default(),
-            time_scale: 0.15,
+            time_scale: 0.30,
             simulate_prefix_cache: true,
         },
     )
@@ -102,11 +103,11 @@ async fn bench_detects_prefix_cache_mismatch_when_server_disables_apc() {
         url: server_on.base_url(),
         model: "Qwen/Qwen3-32B".to_owned(),
         prompts: Some(tmp_trace.clone()),
-        rps: 20.0,
+        rps: 10.0,
         arrival: BenchArrivalMode::Uniform,
         cv2: 0.0,
         num_requests: 8,
-        max_tokens: 8,
+        max_tokens: 6,
         block_size: 16,
         seed: 7,
         format: OutputFormat::Json,
@@ -134,7 +135,7 @@ async fn bench_detects_prefix_cache_mismatch_when_server_disables_apc() {
             gpu,
             memory: mem_cfg,
             calibration: CalibrationProfile::default(),
-            time_scale: 0.15,
+            time_scale: 0.30,
             simulate_prefix_cache: false,
         },
     )
@@ -145,11 +146,11 @@ async fn bench_detects_prefix_cache_mismatch_when_server_disables_apc() {
         url: server_off.base_url(),
         model: "Qwen/Qwen3-32B".to_owned(),
         prompts: Some(tmp_trace.clone()),
-        rps: 20.0,
+        rps: 10.0,
         arrival: BenchArrivalMode::Uniform,
         cv2: 0.0,
         num_requests: 8,
-        max_tokens: 8,
+        max_tokens: 6,
         block_size: 16,
         seed: 7,
         format: OutputFormat::Json,
