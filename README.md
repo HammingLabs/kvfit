@@ -172,41 +172,58 @@ kvfit bench \
 
 ---
 
-## CLI Commands & Hardware Support
+## CLI Commands & Comparison
 
-| Command | Purpose |
-| :--- | :--- |
-| `kvfit size <MODEL>` | Offline KV memory budget, Uniform vs. Bursty cliff sweep, and vLLM/SGLang flag synthesis (`--format table\|json`) |
-| `kvfit calibrate` | 3-point live SSE micro-probe fitting `(eta_c, eta_m, t_sched_ms)` into a reusable JSON profile |
-| `kvfit bench` | Async bursty SSE load generator (`uniform`, `poisson`, `bursty`, `trace`) + radix-tree prefix-cache audit |
-| `kvfit mock-server <MODEL>` | Local OpenAI-compatible SSE server backed by `kvfit-core` (`--time-scale`, `--simulate-prefix-cache on\|off`) |
-| `kvfit inspect-config <PATH>` | Lightweight header validator for a local Hugging Face `config.json` |
+| Command | Role | Key Flags |
+| :--- | :--- | :--- |
+| `kvfit size <MODEL>` | Offline sizing & launch flags | `--gpu`, `--tp`, `--kv-dtype`, `--burstiness` |
+| `kvfit calibrate` | 30s live roofline fit | `--url`, `--model`, `--gpu`, `--out` |
+| `kvfit bench` | Bursty SSE load + prefix audit | `--url`, `--prompts`, `--arrival`, `--cv2` |
+| `kvfit mock-server` | Local SSE test server | `--gpu`, `--time-scale`, `--simulate-prefix-cache` |
+| `kvfit inspect-config` | Validate local `config.json` | `--format table\|json` |
 
-**Where kvfit fits alongside other tools:** Static VRAM calculators answer whether weights fit, not where tail latency collapses under bursty load. Live benchmarks like `vllm bench serve`, NVIDIA `genai-perf`, and `locust` require renting GPUs first and do not synthesize launch flags or audit prefix-cache divergence. Use `kvfit size` to pick GPUs and flags before provisioning, `kvfit calibrate` to anchor predictions to your hardware, and `kvfit bench` to verify bursty SLAs and prefix reuse live.
+### How kvfit Compares
 
-<details>
-<summary><strong>View built-in 12-GPU catalog (RTX 4090 through B200 &amp; MI300X) and verified model fixtures</strong></summary>
+| Tool | Offline Sizing | Bursty Cliff | Flag Synthesis | Prefix Audit |
+| :--- | :---: | :---: | :---: | :---: |
+| Static VRAM calculators | VRAM only | No | No | No |
+| `vllm bench serve` | No | Live only | No | No |
+| NVIDIA `genai-perf` | No | Live only | No | No |
+| Locust / k6 | No | Manual | No | No |
+| **kvfit** | **Yes (<100 ms)** | **Yes (<10 ms)** | **Yes** | **Yes** |
 
-Custom GPUs can also be passed via `--gpu-spec custom.json`. All TFLOPS values are dense (non-sparse 2:4) ratings.
+---
 
-| GPU | VRAM | HBM BW | Dense BF16 | Dense FP8 | Link (Uni) | FP8 KV |
-| :--- | ---: | ---: | ---: | ---: | :--- | :---: |
-| RTX-4090 | 24 GiB | 1.008 TB/s | 165.2 TFLOPS | 330.3 TFLOPS | PCIe 4 (32 GB/s) | Yes |
-| RTX-5090 | 32 GiB | 1.792 TB/s | 209.5 TFLOPS | 419.0 TFLOPS | PCIe 5 (64 GB/s) | Yes |
-| L4 | 24 GiB | 0.300 TB/s | 121.0 TFLOPS | 242.0 TFLOPS | PCIe 4 (32 GB/s) | Yes |
-| A10G | 24 GiB | 0.600 TB/s | 125.0 TFLOPS | — | PCIe 4 (32 GB/s) | No |
-| L40S | 48 GiB | 0.864 TB/s | 362.0 TFLOPS | 733.0 TFLOPS | PCIe 4 (32 GB/s) | Yes |
-| A100-40GB-PCIe | 40 GiB | 1.555 TB/s | 312.0 TFLOPS | — | PCIe 4 (32 GB/s) | No |
-| A100-80GB-SXM | 80 GiB | 2.039 TB/s | 312.0 TFLOPS | — | NVLink 3 (300 GB/s) | No |
-| H100-80GB-PCIe | 80 GiB | 2.000 TB/s | 756.0 TFLOPS | 1513.0 TFLOPS | PCIe 5 (32 GB/s) | Yes |
-| H100-80GB-SXM | 80 GiB | 3.350 TB/s | 989.5 TFLOPS | 1979.0 TFLOPS | NVLink 4 (450 GB/s) | Yes |
-| H200-141GB-SXM | 141 GiB | 4.800 TB/s | 989.5 TFLOPS | 1979.0 TFLOPS | NVLink 4 (450 GB/s) | Yes |
-| B200-192GB-SXM | 192 GiB | 8.000 TB/s | 2250.0 TFLOPS | 4500.0 TFLOPS | NVLink 5 (900 GB/s) | Yes |
-| MI300X-192GB | 192 GiB | 5.300 TB/s | 1307.0 TFLOPS | 2614.0 TFLOPS | Infinity (448 GB/s) | Yes |
+## Verified Models & GPU Catalog
 
-Pinned Hugging Face `config.json` fixtures verified for exact analytical equality in [`fixtures/README.md`](fixtures/README.md): `llama-3.1-8b-instruct.json`, `llama-3.3-70b-instruct.json`, `qwen3-32b.json`, `qwen3-30b-a3b.json`, `gemma-3-27b-it.json`, `deepseek-v3.json`, and `mistral-7b-v0.1.json`.
+Seven pinned Hugging Face configs in [`fixtures/configs/`](fixtures/configs/) (with commit SHAs and SHA-256 hashes in [`fixtures/README.md`](fixtures/README.md)) are tested in CI for exact KV equality:
 
-</details>
+| Model | Attention | BF16 KV | Key Edge Case |
+| :--- | :--- | ---: | :--- |
+| Llama-3.1-8B | GQA (32L) | 128 KiB/tok | Dense GQA baseline |
+| Llama-3.3-70B | GQA (80L) | 320 KiB/tok | Multi-GPU TP sharding |
+| Qwen3-32B | GQA (64L) | 256 KiB/tok | Explicit `head_dim=128` |
+| Qwen3-30B-A3B | MoE (128E, k=8) | 96 KiB/tok | TP=8 KV replication |
+| Gemma-3-27B | 5:1 Hybrid SWA | 1.03 GiB @ 8K | `text_config` + SWA cap |
+| DeepSeek-V3 | MLA + 256E MoE | 68.6 KiB/tok | 56.9x compression, TP replicated |
+| Mistral-7B | Pure SWA (4K) | 512 MiB cap | Flat past 4K context |
+
+Built-in 12-GPU catalog (dense non-sparse TFLOPS; custom specs via `--gpu-spec`):
+
+| GPU | VRAM | HBM BW | BF16 / FP8 | Link | FP8 KV |
+| :--- | ---: | ---: | ---: | :--- | :---: |
+| RTX-4090 | 24 GiB | 1.01 TB/s | 165 / 330 TF | PCIe 4 | Yes |
+| RTX-5090 | 32 GiB | 1.79 TB/s | 210 / 419 TF | PCIe 5 | Yes |
+| L4 | 24 GiB | 0.30 TB/s | 121 / 242 TF | PCIe 4 | Yes |
+| A10G | 24 GiB | 0.60 TB/s | 125 / — TF | PCIe 4 | No |
+| L40S | 48 GiB | 0.86 TB/s | 362 / 733 TF | PCIe 4 | Yes |
+| A100-40GB-PCIe | 40 GiB | 1.56 TB/s | 312 / — TF | PCIe 4 | No |
+| A100-80GB-SXM | 80 GiB | 2.04 TB/s | 312 / — TF | NVLink 3 | No |
+| H100-80GB-PCIe | 80 GiB | 2.00 TB/s | 756 / 1513 TF | PCIe 5 | Yes |
+| H100-80GB-SXM | 80 GiB | 3.35 TB/s | 990 / 1979 TF | NVLink 4 | Yes |
+| H200-141GB-SXM | 141 GiB | 4.80 TB/s | 990 / 1979 TF | NVLink 4 | Yes |
+| B200-192GB-SXM | 192 GiB | 8.00 TB/s | 2250 / 4500 TF | NVLink 5 | Yes |
+| MI300X-192GB | 192 GiB | 5.30 TB/s | 1307 / 2614 TF | Infinity | Yes |
 
 ---
 
