@@ -312,8 +312,9 @@ async fn handle_sse_completion(
         state
             .prefix_cache
             .lock()
-            .map(|mut guard| guard.match_and_insert(&tokens, state.block_size))
-            .unwrap_or(0)
+            .map_or(0, |mut guard| {
+                guard.match_and_insert(&tokens, state.block_size)
+            })
             .min(prompt_len.saturating_sub(1))
     } else {
         0
