@@ -174,13 +174,13 @@ kvfit bench \
 
 ## CLI Commands & Comparison
 
-| Command | Role | Key Flags |
+| Subcommand | Role | Key Flags |
 | :--- | :--- | :--- |
-| `kvfit size <MODEL>` | Offline sizing & launch flags | `--gpu`, `--tp`, `--kv-dtype`, `--burstiness` |
-| `kvfit calibrate` | 30s live roofline fit | `--url`, `--model`, `--gpu`, `--out` |
-| `kvfit bench` | Bursty SSE load + prefix audit | `--url`, `--prompts`, `--arrival`, `--cv2` |
-| `kvfit mock-server` | Local SSE test server | `--gpu`, `--time-scale`, `--simulate-prefix-cache` |
-| `kvfit inspect-config` | Validate local `config.json` | `--format table\|json` |
+| `size` | Offline sizing & launch flags | `--gpu`, `--tp`, `--kv-dtype`, `--burstiness` |
+| `calibrate` | 30s live roofline fit | `--url`, `--model`, `--gpu`, `--out` |
+| `bench` | SSE load & prefix audit | `--url`, `--prompts`, `--arrival`, `--cv2` |
+| `mock-server` | Local SSE test server | `--time-scale`, `--simulate-prefix-cache` |
+| `inspect-config` | Validate local `config.json` | `--format table\|json` |
 
 ### How kvfit Compares
 
