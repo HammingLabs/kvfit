@@ -393,6 +393,18 @@ pub fn fit_calibration(
     let mut best_eta_m = 0.72_f64;
     let mut best_t_sched = 0.35_f64;
 
+    // Dense models have near-constant HBM weight reads across B=1..16 (making high t_sched_ms
+    // collinear with eta_m under small timing noise), whereas sparse MoE models span 3-5x HBM
+    // reads across B=1..16 and incur larger per-step router/dispatch launch overhead (up to 6 ms).
+    let max_t_sched_ms = if model.moe.is_some() {
+        6.0_f64
+    } else {
+        1.5_f64
+    };
+    let coarse_steps = if model.moe.is_some() { 30_u32 } else { 15_u32 };
+    let coarse_dt = max_t_sched_ms / f64::from(coarse_steps);
+    let sched_reg_weight = if model.moe.is_some() { 1.5e-4 } else { 1.5e-3 };
+
     let eval_pair = |eta_m: f64, t_sched: f64| -> Result<f64, KvfitError> {
         let trial = CalibrationProfile {
             eta_c: 0.55,
@@ -407,16 +419,13 @@ pub fn fit_calibration(
         let pred_batch = rm.steady_decode_step_ms(obs.batch_size, obs.batch_context_tokens);
         let e1 = (pred_short - obs.short_decode_tpot_ms) / obs.short_decode_tpot_ms;
         let e2 = (pred_batch - obs.batch_decode_tpot_ms) / obs.batch_decode_tpot_ms;
-        // Weak Tikhonov tie-breaker toward the 0.35 ms baseline so collinear dense-model
-        // probes (where B=1 and B=16 read nearly identical weight bytes) do not drift into
-        // high-t_sched / high-eta_m ridges, while well-conditioned MoE probes remain data-driven.
-        let sched_reg = 1.5e-4 * (t_sched - 0.35) * (t_sched - 0.35);
+        let sched_reg = sched_reg_weight * (t_sched - 0.35) * (t_sched - 0.35);
         Ok(e1 * e1 + e2 * e2 + sched_reg)
     };
 
-    // Coarse stage: t_sched in [0.00, 6.00] ms (0.20 ms steps), eta_m in [0.16, 0.98] (0.02 steps).
-    for sched_step in 0..=30_u32 {
-        let t_sched = f64::from(sched_step) * 0.20;
+    // Coarse stage across [0.00, max_t_sched_ms] and eta_m in [0.16, 0.98] (0.02 steps).
+    for sched_step in 0..=coarse_steps {
+        let t_sched = f64::from(sched_step) * coarse_dt;
         for em_step in 8..=49_u32 {
             let eta_m = f64::from(em_step) * 0.02;
             let loss = eval_pair(eta_m, t_sched)?;
@@ -432,7 +441,7 @@ pub fn fit_calibration(
     let t_lo = (best_t_sched - 0.25).max(0.0);
     let em_lo = (best_eta_m - 0.03).max(0.15);
     for ds in 0..=10_u32 {
-        let t_sched = (t_lo + f64::from(ds) * 0.05).min(6.0);
+        let t_sched = (t_lo + f64::from(ds) * 0.05).min(max_t_sched_ms);
         for de in 0..=6_u32 {
             let eta_m = (em_lo + f64::from(de) * 0.01).min(0.98);
             let loss = eval_pair(eta_m, t_sched)?;
