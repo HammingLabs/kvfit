@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+readme = "../../README.md"
+keywords = ["vllm", "sglang", "llm", "kv-cache", "queueing"]
+categories = ["simulation", "science"]
+exclude = ["tests/*"]
 
 [dependencies]
 rand = { workspace = true }

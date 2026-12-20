@@ -1,6 +1,8 @@
 # kvfit
 
 [![CI](https://github.com/HammingLabs/kvfit/actions/workflows/ci.yml/badge.svg)](https://github.com/HammingLabs/kvfit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/HammingLabs/kvfit)](https://github.com/HammingLabs/kvfit/releases)
+[![WASM Calculator](https://img.shields.io/badge/Live_Demo-WASM_Calculator-22c55e)](https://hamminglabs.github.io/kvfit/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **Size vLLM and SGLang GPU deployments before you rent hardware, simulate bursty p99 latency cliffs in milliseconds, and catch silent prefix-cache breakage on live servers.**
@@ -13,7 +15,9 @@ kvfit is a Rust CLI and browser WebAssembly tool that reads a model's 2 KB `conf
 
 ## Quickstart
 
-Build from source (Rust 1.80+):
+Try it instantly in your browser (zero install, 106 KB WebAssembly): **[hamminglabs.github.io/kvfit](https://hamminglabs.github.io/kvfit/)**.
+
+Or download a prebuilt macOS/Linux binary from [GitHub Releases](https://github.com/HammingLabs/kvfit/releases), or build from source (Rust 1.80+):
 
 ```bash
 git clone https://github.com/HammingLabs/kvfit.git

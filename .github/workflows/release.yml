@@ -55,9 +55,44 @@ jobs:
             dist/*.tar.gz
             dist/*.sha256
 
+  build-wasm:
+    name: Build WebAssembly Web Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Build and package web/ + pkg/ bundle
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PKG="kvfit-${TAG}-web-wasm"
+          wasm-pack build crates/kvfit-wasm --target web --release --out-dir ../../web/pkg
+          rm -f web/pkg/.gitignore
+          mkdir -p "dist/${PKG}"
+          cp -r web/* "dist/${PKG}/"
+          cp LICENSE "dist/${PKG}/"
+          tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
+          (cd dist && shasum -a 256 "${PKG}.tar.gz" > "${PKG}.tar.gz.sha256")
+
+      - name: Upload WASM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kvfit-web-wasm
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, build-wasm]
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts

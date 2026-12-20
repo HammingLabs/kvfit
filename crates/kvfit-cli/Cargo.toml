@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+readme = "../../README.md"
+keywords = ["vllm", "sglang", "llm", "kv-cache", "benchmark"]
+categories = ["command-line-utilities", "simulation"]
+exclude = ["tests/*"]
 
 [lib]
 name = "kvfit_cli"
@@ -21,7 +25,7 @@ axum = { workspace = true }
 clap = { workspace = true }
 directories = { workspace = true }
 futures-util = { workspace = true }
-kvfit-core = { path = "../kvfit-core" }
+kvfit-core = { version = "0.1.0", path = "../kvfit-core" }
 rand = { workspace = true }
 rand_chacha = { workspace = true }
 reqwest = { workspace = true }

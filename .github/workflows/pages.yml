@@ -1,0 +1,64 @@
+name: Deploy WebAssembly Calculator to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "crates/kvfit-core/**"
+      - "crates/kvfit-wasm/**"
+      - "fixtures/configs/**"
+      - "web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
+      - name: Build kvfit-wasm for web
+        run: |
+          wasm-pack build crates/kvfit-wasm --target web --release --out-dir ../../web/pkg
+          rm -f web/pkg/.gitignore
+          touch web/.nojekyll
+          GZIP_BYTES=$(gzip -c web/pkg/kvfit_wasm_bg.wasm | wc -c)
+          echo "Gzipped web/pkg/kvfit_wasm_bg.wasm: ${GZIP_BYTES} bytes"
+          test "${GZIP_BYTES}" -lt 256000
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
