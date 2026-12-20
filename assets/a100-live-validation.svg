@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 364" role="img" aria-label="Live NVIDIA A100-SXM4-80GB validation showing KV-cache memory error under 5 percent across four architectures and calibrated kvfit versus live vLLM p99 TPOT curves">
+  <defs>
+    <style>
+      .card { fill: #0d1117; stroke: #30363d; stroke-width: 1.5; }
+      .panel { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+      .title { fill: #f0f6fc; font: 700 16.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .ptitle { fill: #f0f6fc; font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .sub { fill: #8b949e; font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .label { fill: #e6edf3; font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { fill: #8b949e; font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .badge-txt { fill: #3fb950; font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .axis { stroke: #30363d; stroke-width: 1.2; }
+      .grid { stroke: #21262d; stroke-width: 1; }
+      .tick { fill: #8b949e; font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .sla { fill: #3fb950; font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .foot { fill: #c9d1d9; font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="858" height="362" rx="12" class="card"/>
+
+  <text x="24" y="31" class="title">Live Validation on NVIDIA A100-SXM4-80GB (vLLM 0.35.0)</text>
+  <text x="24" y="49" class="sub">Verbatim runs archived in benchmarks/results/2026-12-20-a100-80gb/ (TP=1, BF16, zero weights downloaded by kvfit)</text>
+
+  <!-- LEFT PANEL: 4-Architecture KV Memory Accuracy -->
+  <rect x="20" y="66" width="376" height="278" rx="8" class="panel"/>
+  <text x="34" y="88" class="ptitle">1. KV-Cache Token Capacity Error</text>
+  <text x="34" y="104" class="sub">kvfit offline vs. vLLM startup pool (target &lt;= 5.0%)</text>
+
+  <!-- Target 5% guide line at x = 34 + 280 = 314 (0% at x=34, 5% at x=314 -> 56 px per 1%) -->
+  <line x1="314" y1="116" x2="314" y2="306" stroke="#3fb950" stroke-width="1.2" stroke-dasharray="4,3"/>
+  <text x="314" y="320" text-anchor="middle" class="sla">5.0% limit</text>
+  <text x="34" y="320" class="tick">0%</text>
+  <text x="174" y="320" text-anchor="middle" class="tick">2.5%</text>
+
+  <!-- Row 1: Llama-3.1-8B (+0.14% -> 8px bar) -->
+  <text x="34" y="131" class="label">Llama-3.1-8B-Instruct</text>
+  <text x="292" y="131" text-anchor="end" class="mono">448,128 vs 447,488 tok</text>
+  <rect x="34" y="138" width="280" height="10" rx="3" fill="#21262d"/>
+  <rect x="34" y="138" width="8" height="10" rx="3" fill="#3fb950"/>
+  <rect x="322" y="128" width="60" height="20" rx="4" fill="#1b4721" stroke="#2ea043"/>
+  <text x="352" y="142" text-anchor="middle" class="badge-txt">+0.14%</text>
+
+  <!-- Row 2: Mistral-7B (+0.14% -> 8px bar) -->
+  <text x="34" y="177" class="label">Mistral-7B-v0.1 (SWA)</text>
+  <text x="292" y="177" text-anchor="end" class="mono">460,912 vs 460,276 tok</text>
+  <rect x="34" y="184" width="280" height="10" rx="3" fill="#21262d"/>
+  <rect x="34" y="184" width="8" height="10" rx="3" fill="#3fb950"/>
+  <rect x="322" y="174" width="60" height="20" rx="4" fill="#1b4721" stroke="#2ea043"/>
+  <text x="352" y="188" text-anchor="middle" class="badge-txt">+0.14%</text>
+
+  <!-- Row 3: DeepSeek-V2-Lite (+3.24% -> 181px bar) -->
+  <text x="34" y="223" class="label">DeepSeek-V2-Lite (MLA)</text>
+  <text x="292" y="223" text-anchor="end" class="mono">1.40M vs 1.36M tok</text>
+  <rect x="34" y="230" width="280" height="10" rx="3" fill="#21262d"/>
+  <rect x="34" y="230" width="181" height="10" rx="3" fill="#58a6ff"/>
+  <rect x="322" y="220" width="60" height="20" rx="4" fill="#1b4721" stroke="#2ea043"/>
+  <text x="352" y="234" text-anchor="middle" class="badge-txt">+3.24%</text>
+
+  <!-- Row 4: Qwen3-30B-A3B (+4.12% -> 231px bar) -->
+  <text x="34" y="269" class="label">Qwen3-30B-A3B (MoE)</text>
+  <text x="292" y="269" text-anchor="end" class="mono">142,864 vs 137,216 tok</text>
+  <rect x="34" y="276" width="280" height="10" rx="3" fill="#21262d"/>
+  <rect x="34" y="276" width="231" height="10" rx="3" fill="#a371f7"/>
+  <rect x="322" y="266" width="60" height="20" rx="4" fill="#1b4721" stroke="#2ea043"/>
+  <text x="352" y="280" text-anchor="middle" class="badge-txt">+4.12%</text>
+
+  <!-- RIGHT PANEL: Calibrated kvfit vs Live A100 p99 TPOT -->
+  <rect x="410" y="66" width="430" height="278" rx="8" class="panel"/>
+  <text x="424" y="88" class="ptitle">2. Calibrated kvfit vs. Live A100 p99 TPOT</text>
+  <text x="424" y="104" class="sub">Llama-3.1-8B (1,045 prompt / 64 out, APC off, 40 ms SLA)</text>
+
+  <!-- Legend row above plot -->
+  <line x1="424" y1="120" x2="444" y2="120" stroke="#58a6ff" stroke-width="2" stroke-dasharray="4,3"/>
+  <text x="449" y="124" class="tick">kvfit Unif</text>
+  <circle cx="526" cy="120" r="3.5" fill="#58a6ff"/>
+  <text x="534" y="124" class="tick">Live Unif</text>
+  <line x1="606" y1="120" x2="626" y2="120" stroke="#f97316" stroke-width="2" stroke-dasharray="4,3"/>
+  <text x="631" y="124" class="tick">kvfit Bursty</text>
+  <rect x="719" y="116.5" width="7" height="7" fill="#f97316"/>
+  <text x="731" y="124" class="tick">Live Bursty</text>
+
+  <!-- Plot box: x in [456, 818] (w=362 for 0..12 RPS), y in [136, 288] (h=152 for 0..80 ms) -->
+  <!-- y = 288 - (ms / 80) * 152: 0->288, 20->250, 40->212, 60->174, 80->136 -->
+  <!-- x = 456 + (rps / 12) * 362: 0->456, 2->516, 4->577, 6->637, 8->697, 10->758, 12->818 -->
+  <line x1="456" y1="250" x2="818" y2="250" class="grid"/>
+  <line x1="456" y1="174" x2="818" y2="174" class="grid"/>
+  <line x1="456" y1="136" x2="818" y2="136" class="grid"/>
+  <line x1="456" y1="136" x2="456" y2="288" class="axis"/>
+  <line x1="456" y1="288" x2="818" y2="288" class="axis"/>
+
+  <!-- 40 ms SLA line -->
+  <line x1="456" y1="212" x2="818" y2="212" stroke="#3fb950" stroke-width="1.4" stroke-dasharray="5,3"/>
+  <text x="814" y="206" text-anchor="end" class="sla">40 ms SLA</text>
+
+  <!-- Y ticks -->
+  <text x="450" y="292" text-anchor="end" class="tick">0</text>
+  <text x="450" y="254" text-anchor="end" class="tick">20</text>
+  <text x="450" y="216" text-anchor="end" class="tick">40</text>
+  <text x="450" y="178" text-anchor="end" class="tick">60</text>
+  <text x="450" y="140" text-anchor="end" class="tick">80ms</text>
+
+  <!-- X ticks -->
+  <text x="456" y="303" text-anchor="middle" class="tick">0</text>
+  <text x="516" y="303" text-anchor="middle" class="tick">2</text>
+  <text x="577" y="303" text-anchor="middle" class="tick">4</text>
+  <text x="637" y="303" text-anchor="middle" class="tick">6</text>
+  <text x="697" y="303" text-anchor="middle" class="tick">8</text>
+  <text x="758" y="303" text-anchor="middle" class="tick">10</text>
+  <text x="818" y="303" text-anchor="middle" class="tick">12 rps</text>
+
+  <!-- Calibrated kvfit Uniform (dashed blue) -->
+  <polyline fill="none" stroke="#58a6ff" stroke-width="2" stroke-dasharray="5,3"
+    points="482,267 510,265 537,263 565,261 593,259 620,255 648,252 675,247 703,241 731,234 758,222 786,208"/>
+
+  <!-- Live A100 Uniform (solid blue + circles): (4,14.0) (6,18.4) (8,24.4) (10,41.4) (12,69.6) -->
+  <polyline fill="none" stroke="#58a6ff" stroke-width="2.4"
+    points="577,261 637,253 697,242 758,209 818,156"/>
+  <circle cx="577" cy="261" r="4" fill="#58a6ff" stroke="#0d1117" stroke-width="1"/>
+  <circle cx="637" cy="253" r="4" fill="#58a6ff" stroke="#0d1117" stroke-width="1"/>
+  <circle cx="697" cy="242" r="4" fill="#58a6ff" stroke="#0d1117" stroke-width="1"/>
+  <circle cx="758" cy="209" r="4" fill="#58a6ff" stroke="#0d1117" stroke-width="1"/>
+  <circle cx="818" cy="156" r="4" fill="#58a6ff" stroke="#0d1117" stroke-width="1"/>
+
+  <!-- Calibrated kvfit Bursty c_a^2=4 (dashed orange): (0.87,19.6)..(7.27,63.5) -->
+  <polyline fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="5,3"
+    points="482,251 510,245 537,239 565,227 593,218 620,213 648,191 675,167"/>
+
+  <!-- Live A100 Bursty steady-state n=150 (solid orange + squares): (5.5,32.4) (6.5,38.1) (8.0,60.3) -->
+  <polyline fill="none" stroke="#f97316" stroke-width="2.4"
+    points="622,226 652,216 697,173"/>
+  <rect x="618.5" y="222.5" width="7" height="7" fill="#f97316" stroke="#0d1117" stroke-width="1"/>
+  <rect x="648.5" y="212.5" width="7" height="7" fill="#f97316" stroke="#0d1117" stroke-width="1"/>
+  <rect x="693.5" y="169.5" width="7" height="7" fill="#f97316" stroke="#0d1117" stroke-width="1"/>
+
+  <!-- Concise accuracy footer inside right panel -->
+  <text x="625" y="331" text-anchor="middle" class="foot">Uniform cliff: 10.0 vs 9.8 rps (+1.8%) | Bursty: 5.5 vs 6.6 rps (-17.8%)</text>
+</svg>

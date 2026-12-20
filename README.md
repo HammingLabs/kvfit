@@ -60,6 +60,34 @@ At **1.23 req/s**, a smooth uniform benchmark reports **67.6 ms** time-to-first-
 
 ---
 
+## Live Validation on NVIDIA A100-80GB (vLLM 0.35.0)
+
+Every claim below comes from verbatim runs on a real **NVIDIA A100-SXM4-80GB** (`vLLM 0.35.0`, PyTorch 2.14.0+cu130, CUDA 13.0) archived in [`benchmarks/results/2026-12-20-a100-80gb/`](benchmarks/results/2026-12-20-a100-80gb/README.md).
+
+![Live NVIDIA A100-SXM4-80GB validation comparing KV-cache capacity error across four model families and calibrated kvfit versus live vLLM p99 TPOT](assets/a100-live-validation.svg)
+
+### 1. Offline KV-Cache Capacity vs. Live vLLM Startup (All 4 Families <= 5%)
+
+| Model | Family | Weights (kvfit / vLLM) | KV Tokens (kvfit / vLLM) | Error |
+| :--- | :--- | ---: | ---: | ---: |
+| Llama-3.1-8B-Instruct | Dense GQA | 14.96 / 14.96 GiB | 448,128 / 447,488 | +0.14% |
+| Mistral-7B-v0.1 | Pure SWA | 13.49 / 13.50 GiB | 460,912 / 460,276 | +0.14% |
+| DeepSeek-V2-Lite-Chat | MLA + 64E MoE | 29.26 / 29.32 GiB | 1,403,936 / 1,359,872 | +3.24% |
+| Qwen3-30B-A3B | 128E MoE + GQA | 56.87 / 56.88 GiB | 142,864 / 137,216 | +4.12% |
+
+### 2. Calibrated Saturation Cliffs & Prefix-Cache Audit
+
+- **Calibrated latency cliffs (Llama-3.1-8B, 1,045 prompt / 64 output tokens, 40 ms TPOT SLA):** Uniform cliff predicted at **10.02 req/s** vs. live **9.84 req/s** (+1.8% error; at 8.0 req/s both predicted and live p99 TPOT were 24.4 ms). Steady-state Bursty (`c_a^2 = 4.0`, n=150) cliff predicted at **5.45 req/s** vs. live **6.63 req/s** (-17.8%, conservatively within 20%).
+- **Live silent prefix-cache audit (Qwen3-30B-A3B, 85.6% shared prefix at 4.0 req/s):**
+
+| Live A100 Scenario | Aligned Overlap | Cold -> Warm p50 TTFT | p99 TTFT | kvfit Diagnostic |
+| :--- | ---: | ---: | ---: | :--- |
+| Clean prefix + APC on | 85.6% | 217.1 -> 64.9 ms (-70.1%) | 195.4 ms | Verified healthy |
+| Dynamic UUID at tok 0 + APC on | 0.0% | 211.4 -> 211.4 ms (0.0%) | 220.9 ms | Early divergence (tok 0..16) |
+| Clean prefix + APC off | 85.6% | 221.5 -> 1,105.2 ms (-398.9%) | 1,497.3 ms | PREFIX-CACHE MISMATCH |
+
+---
+
 ## How LLM Serving Works (Theory in Plain English)
 
 Every out-of-memory crash and tail-latency spike in vLLM or SGLang comes down to three physical mechanics.
@@ -75,7 +103,7 @@ Older calculators assume every model stores KV cache the same way. Modern models
 - **DeepSeek MLA (DeepSeek-V2, V3, R1):** Compresses KV states into a shared 512-dim latent vector plus a 64-dim RoPE key per layer — **56.9x smaller** than standard Multi-Head Attention. Under standard Tensor Parallelism (TP=8 without Data-Parallel Attention), every GPU keeps a full copy of that latent vector rather than sharding it by 8.
 - **Explicit head dimensions (Qwen3-32B, Qwen3-30B-A3B, Gemma-3):** Qwen3-32B has hidden size 5,120 and 64 heads (`5120 / 64 = 80`), yet explicitly sets `head_dim = 128`. Calculators that ignore `head_dim` undercount KV cache by 37.5%.
 - **Sliding Window Attention (Mistral-7B, Gemma-3-27B):** Gemma-3-27B runs 52 sliding-window layers (capped at 1,024 tokens) and only 10 full-attention layers. Treating all 62 layers as full attention overestimates KV memory by 3.8x at 8K context.
-- **Sparse MoE (Qwen3-30B-A3B, DeepSeek-V3):** VRAM holds *all* routed experts (`total_params`), compute scales with *active* experts (`active_params`), and decode HBM bandwidth scales with the expected unique experts touched by a batch of `T` tokens: `E * (1 - (1 - k/E)^T)`.
+- **Sparse MoE (Qwen3-30B-A3B, DeepSeek-V3):** VRAM holds *all* routed experts (`total_params`), compute scales with *active* experts (`active_params`), and decode HBM bandwidth scales with skewed Zipfian expert occupancy across a batch of `T` tokens: `E * (1 - (1 - k/E)^(T^0.58))`.
 
 ### 2. Burstiness & KV-Cache Preemption Cliffs
 
@@ -229,7 +257,7 @@ Built-in 12-GPU catalog (dense non-sparse TFLOPS; custom specs via `--gpu-spec`)
 
 ## Browser WebAssembly Calculator & Verification
 
-Build the standalone zero-framework calculator in [`web/`](web/) (`106,194 bytes` gzipped WASM binary including all 7 preset configs):
+Build the standalone zero-framework calculator in [`web/`](web/) (`106,202 bytes` gzipped WASM binary including all 7 preset configs):
 
 ```bash
 cargo install wasm-pack
