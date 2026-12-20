@@ -358,6 +358,10 @@ async fn handle_sse_completion(
                     deadline += Duration::from_secs_f64(first_ms / 1000.0);
                     tokio::time::sleep_until(deadline).await;
                 }
+                // Re-anchor decode pacing to the actual first-token emission instant so any
+                // prefill scheduling jitter under concurrency does not artificially compress
+                // the observed decode span (real engines start decode after prefill completes).
+                deadline = tokio::time::Instant::now();
             } else {
                 let active = guard.state.active_decode_reqs.load(Ordering::SeqCst).max(1);
                 let active_u32 = u32::try_from(active).unwrap_or(u32::MAX);
