@@ -293,6 +293,7 @@ async fn handle_sse_completion(
     State(state): State<Arc<MockState>>,
     Json(req): Json<CompletionRequest>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let start_deadline = tokio::time::Instant::now();
     let prompt_text = req.prompt.unwrap_or_else(|| {
         req.messages
             .iter()
@@ -331,7 +332,6 @@ async fn handle_sse_completion(
         state: Arc::clone(&state),
     };
 
-    let start_deadline = tokio::time::Instant::now();
     let event_stream = stream::unfold(
         (
             0_u32,

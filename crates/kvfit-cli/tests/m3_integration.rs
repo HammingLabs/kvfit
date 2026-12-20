@@ -184,8 +184,8 @@ async fn calibrate_recovers_injected_roofline_params_within_10_percent() {
         source_note: None,
     };
 
-    // Use time_scale=0.10 so 10ms simulated decode steps sleep ~1ms (fast yet well above OS timer jitter).
-    let time_scale = 0.25;
+    // Use time_scale=0.50 so simulated steps sleep ~13ms (fast yet well above OS/debug-build HTTP jitter).
+    let time_scale = 0.50;
     let bind = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
     let server = spawn_mock_server(
         bind,
@@ -218,18 +218,25 @@ async fn calibrate_recovers_injected_roofline_params_within_10_percent() {
 
     let err_c = (fitted.eta_c - injected.eta_c).abs() / injected.eta_c;
     let err_m = (fitted.eta_m - injected.eta_m).abs() / injected.eta_m;
+    eprintln!(
+        "m3 calibrate: fitted=(eta_c={:.3}, eta_m={:.3}, t_sched={:.3}ms) injected=(eta_c={:.3}, eta_m={:.3}, t_sched={:.3}ms)",
+        fitted.eta_c, fitted.eta_m, fitted.t_sched_ms,
+        injected.eta_c, injected.eta_m, injected.t_sched_ms
+    );
     assert!(
         err_c <= 0.10,
-        "eta_c error {:.2}% > 10% (fitted={:.3}, injected={:.3})",
+        "eta_c error {:.2}% > 10% (fitted={:.3}, t_sched={:.3}ms, injected={:.3})",
         err_c * 100.0,
         fitted.eta_c,
+        fitted.t_sched_ms,
         injected.eta_c
     );
     assert!(
         err_m <= 0.10,
-        "eta_m error {:.2}% > 10% (fitted={:.3}, injected={:.3})",
+        "eta_m error {:.2}% > 10% (fitted={:.3}, t_sched={:.3}ms, injected={:.3})",
         err_m * 100.0,
         fitted.eta_m,
+        fitted.t_sched_ms,
         injected.eta_m
     );
 }
