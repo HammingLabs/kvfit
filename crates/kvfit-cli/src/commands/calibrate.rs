@@ -68,14 +68,18 @@ pub async fn execute_calibrate(args: &CalibrateArgs) -> Result<CalibrationProfil
 
     // Probe 1: B=1 short unique prompt, 32 output tokens -> single-request decode TPOT.
     let short_prompt = unique_token_prompt(101, 128);
-    let short_len = tokenize_approx(&short_prompt).len() as u32;
     let p1 = send_sse_request(&client, &args.url, &loaded.model_id, &short_prompt, 32).await?;
+    let short_len = p1
+        .prompt_tokens
+        .unwrap_or_else(|| tokenize_approx(&short_prompt).len() as u32);
     let short_decode_tpot_ms = (p1.tpot_ms * inv_scale).max(0.01);
 
-    // Probe 2: B=1 long unique prompt (~2048 tokens), 4 output tokens -> prefill TTFT.
+    // Probe 2: B=1 long unique prompt (~2048 BPE tokens), 4 output tokens -> prefill TTFT.
     let long_prompt = unique_token_prompt(202, 2048);
-    let long_len = tokenize_approx(&long_prompt).len() as u32;
     let p2 = send_sse_request(&client, &args.url, &loaded.model_id, &long_prompt, 4).await?;
+    let long_len = p2
+        .prompt_tokens
+        .unwrap_or_else(|| tokenize_approx(&long_prompt).len() as u32);
     let long_prefill_ttft_ms = (p2.ttft_ms * inv_scale).max(0.1);
 
     // Probe 3: B=16 concurrent unique decode requests -> batched decode TPOT.
@@ -97,6 +101,9 @@ pub async fn execute_calibrate(args: &CalibrateArgs) -> Result<CalibrationProfil
     let mut batch_tpots = Vec::new();
     for h in handles {
         if let Ok(Ok(sample)) = h.await {
+            if let Some(pt) = sample.prompt_tokens {
+                batch_prompt_len = pt;
+            }
             batch_tpots.push(sample.tpot_ms * inv_scale);
         }
     }
@@ -154,10 +161,30 @@ pub async fn run_calibrate(args: CalibrateArgs) -> Result<String, String> {
     }
 }
 
+/// Generates a deterministic pseudo-random sequence of common single-BPE-token English words
+/// so the true BPE token count closely tracks `approx_words` without triggering prefix caching.
 fn unique_token_prompt(seed: u64, approx_words: usize) -> String {
+    const VOCAB: &[&str] = &[
+        "apple", "river", "cloud", "stone", "music", "forest", "paper", "light", "ocean", "metal",
+        "glass", "earth", "water", "storm", "field", "plant", "train", "wheel", "clock", "table",
+        "chair", "bread", "sugar", "lemon", "grape", "olive", "maple", "cedar", "birch", "coral",
+        "amber", "ivory", "pearl", "slate", "flint", "quartz", "copper", "silver", "cobalt",
+        "nickel", "harbor", "bridge", "tunnel", "tower", "castle", "garden", "meadow", "valley",
+        "canyon", "island", "desert", "glacier", "planet", "comet", "orbit", "signal", "packet",
+        "socket", "kernel", "thread", "memory", "cache", "buffer", "stream",
+    ];
+    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 0xbf58_476d_1ce4_e5b9;
     let mut words = Vec::with_capacity(approx_words);
-    for i in 0..approx_words {
-        words.push(format!("w{seed}k{i}"));
+    for _ in 0..approx_words {
+        // SplitMix64 step for deterministic, non-repeating word streams per probe.
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^= z >> 31;
+        #[allow(clippy::cast_possible_truncation)]
+        let idx = (z as usize) % VOCAB.len();
+        words.push(VOCAB[idx]);
     }
     words.join(" ")
 }

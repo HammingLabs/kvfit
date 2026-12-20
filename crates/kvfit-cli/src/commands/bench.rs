@@ -129,6 +129,7 @@ pub(crate) struct SseSample {
     pub tpot_ms: f64,
     pub e2e_ms: f64,
     pub output_tokens: u32,
+    pub prompt_tokens: Option<u32>,
 }
 
 /// Executes one streaming `/chat/completions` SSE request and measures exact client-side TTFT/TPOT/E2E.
@@ -158,13 +159,17 @@ pub(crate) async fn send_sse_request(
         .map_err(|err| format!("HTTP request failed: {err}"))?;
 
     if !resp.status().is_success() {
-        return Err(format!("endpoint returned HTTP {}", resp.status()));
+        let status = resp.status();
+        let err_body = resp.text().await.unwrap_or_default();
+        let snippet: String = err_body.chars().take(300).collect();
+        return Err(format!("endpoint returned HTTP {status}: {snippet}"));
     }
 
     let mut stream = resp.bytes_stream();
     let mut buffer = String::new();
     let mut first_token_at: Option<Instant> = None;
     let mut token_count = 0_u32;
+    let mut prompt_tokens: Option<u32> = None;
 
     while let Some(chunk_res) = stream.next().await {
         let bytes = chunk_res.map_err(|err| format!("SSE stream read error: {err}"))?;
@@ -180,10 +185,18 @@ pub(crate) async fn send_sse_request(
                     continue;
                 }
                 if let Ok(val) = serde_json::from_str::<serde_json::Value>(payload) {
+                    if let Some(pt) = val["usage"]["prompt_tokens"].as_u64() {
+                        prompt_tokens = u32::try_from(pt).ok();
+                    }
                     let has_delta = val["choices"]
                         .as_array()
                         .and_then(|arr| arr.first())
-                        .and_then(|c| c["delta"]["content"].as_str().or(c["text"].as_str()))
+                        .and_then(|c| {
+                            c["delta"]["content"]
+                                .as_str()
+                                .or(c["delta"]["reasoning_content"].as_str())
+                                .or(c["text"].as_str())
+                        })
                         .is_some_and(|s| !s.is_empty());
                     if has_delta {
                         if first_token_at.is_none() {
@@ -211,6 +224,7 @@ pub(crate) async fn send_sse_request(
         tpot_ms,
         e2e_ms,
         output_tokens: token_count,
+        prompt_tokens,
     })
 }
 
