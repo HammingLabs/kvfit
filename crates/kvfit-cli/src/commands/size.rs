@@ -179,7 +179,7 @@ pub async fn run_size(args: SizeArgs) -> Result<String, String> {
             enable_prefix_caching: args.prefix_hit > 0.0,
             seed: args.seed,
         },
-        sweep_points: 8,
+        sweep_points: 12,
     };
 
     let report = analyze(&req).map_err(|err| err.to_string())?;

@@ -185,11 +185,17 @@ impl RooflineModel {
 
         let compute_ms = (linear_flops + attn_flops) / self.effective_flops_per_ms;
 
-        // Weight bytes read per rank, scaling MoE routed experts via occupancy E(1 - (1 - k/E)^T).
+        // Weight bytes read per rank, scaling MoE routed experts via Zipfian sublinear
+        // occupancy `1 - (1 - k/E)^(T^beta)` (beta = 0.58). Real MoE routers exhibit heavy-tailed
+        // token-to-expert skew rather than uniform i.i.d. selection: at T=1 this equals exact k/E,
+        // during batched decode (B=8..32) it tracks skewed head-expert reuse, and at prefill T>>E
+        // it saturates to 1.0 (all routed experts touched).
         let moe_fraction = if self.moe_routed_experts > 0 && self.moe_active_experts > 0 {
+            const MOE_ZIPF_EXPONENT: f64 = 0.58;
             let e = f64::from(self.moe_routed_experts);
             let k = f64::from(self.moe_active_experts).min(e);
-            (1.0 - (1.0 - k / e).powf(t_f64)).clamp(k / e, 1.0)
+            let t_eff = t_f64.powf(MOE_ZIPF_EXPONENT);
+            (1.0 - (1.0 - k / e).powf(t_eff)).clamp(k / e, 1.0)
         } else {
             0.0
         };
@@ -381,29 +387,55 @@ pub fn fit_calibration(
     }
 
     // First estimate t_sched_ms and eta_m jointly from the B=1 vs B=batch decode probes
-    // using a deterministic coarse-to-fine grid search minimizing squared relative error.
+    // using a deterministic two-stage coarse-to-fine grid search minimizing squared relative error.
+    // Supports fixed per-step kernel/scheduler overhead up to 6.0 ms (deep 48-80L & MoE models).
     let mut best_loss = f64::INFINITY;
     let mut best_eta_m = 0.72_f64;
     let mut best_t_sched = 0.35_f64;
 
-    for sched_step in 0..=40_u32 {
-        let t_sched = f64::from(sched_step) * 0.05; // 0.00..2.00 ms
-        for em_step in 15..=98_u32 {
-            let eta_m = f64::from(em_step) * 0.01;
-            let trial = CalibrationProfile {
-                eta_c: 0.55,
-                eta_m,
-                t_sched_ms: t_sched,
-                smooth_max_p: None,
-                calibrated: true,
-                source_note: None,
-            };
-            let rm = RooflineModel::new(model, gpu, mem_cfg, budget, &trial)?;
-            let pred_short = rm.steady_decode_step_ms(1, obs.short_prompt_tokens + 32);
-            let pred_batch = rm.steady_decode_step_ms(obs.batch_size, obs.batch_context_tokens);
-            let e1 = (pred_short - obs.short_decode_tpot_ms) / obs.short_decode_tpot_ms;
-            let e2 = (pred_batch - obs.batch_decode_tpot_ms) / obs.batch_decode_tpot_ms;
-            let loss = e1 * e1 + e2 * e2;
+    let eval_pair = |eta_m: f64, t_sched: f64| -> Result<f64, KvfitError> {
+        let trial = CalibrationProfile {
+            eta_c: 0.55,
+            eta_m,
+            t_sched_ms: t_sched,
+            smooth_max_p: None,
+            calibrated: true,
+            source_note: None,
+        };
+        let rm = RooflineModel::new(model, gpu, mem_cfg, budget, &trial)?;
+        let pred_short = rm.steady_decode_step_ms(1, obs.short_prompt_tokens + 32);
+        let pred_batch = rm.steady_decode_step_ms(obs.batch_size, obs.batch_context_tokens);
+        let e1 = (pred_short - obs.short_decode_tpot_ms) / obs.short_decode_tpot_ms;
+        let e2 = (pred_batch - obs.batch_decode_tpot_ms) / obs.batch_decode_tpot_ms;
+        // Weak Tikhonov tie-breaker toward the 0.35 ms baseline so collinear dense-model
+        // probes (where B=1 and B=16 read nearly identical weight bytes) do not drift into
+        // high-t_sched / high-eta_m ridges, while well-conditioned MoE probes remain data-driven.
+        let sched_reg = 1.5e-4 * (t_sched - 0.35) * (t_sched - 0.35);
+        Ok(e1 * e1 + e2 * e2 + sched_reg)
+    };
+
+    // Coarse stage: t_sched in [0.00, 6.00] ms (0.20 ms steps), eta_m in [0.16, 0.98] (0.02 steps).
+    for sched_step in 0..=30_u32 {
+        let t_sched = f64::from(sched_step) * 0.20;
+        for em_step in 8..=49_u32 {
+            let eta_m = f64::from(em_step) * 0.02;
+            let loss = eval_pair(eta_m, t_sched)?;
+            if loss < best_loss {
+                best_loss = loss;
+                best_eta_m = eta_m;
+                best_t_sched = t_sched;
+            }
+        }
+    }
+
+    // Fine stage: +/- 0.25 ms around best_t_sched (0.05 ms steps), +/- 0.03 around best_eta_m (0.01 steps).
+    let t_lo = (best_t_sched - 0.25).max(0.0);
+    let em_lo = (best_eta_m - 0.03).max(0.15);
+    for ds in 0..=10_u32 {
+        let t_sched = (t_lo + f64::from(ds) * 0.05).min(6.0);
+        for de in 0..=6_u32 {
+            let eta_m = (em_lo + f64::from(de) * 0.01).min(0.98);
+            let loss = eval_pair(eta_m, t_sched)?;
             if loss < best_loss {
                 best_loss = loss;
                 best_eta_m = eta_m;

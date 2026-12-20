@@ -106,10 +106,10 @@ pub fn sweep_saturation_cliff(
     sla.validate()?;
 
     let points = num_points.clamp(4, 24);
-    let max_rps = (effective_service_rps * 1.15)
+    let max_rps = (effective_service_rps * 1.35)
         .max(workload.rps * 1.25)
         .max(0.5);
-    let min_rps = (max_rps * 0.12).max(0.1);
+    let min_rps = (max_rps * 0.08).max(0.1);
 
     let mut uniform_curve = Vec::with_capacity(points);
     let mut bursty_curve = Vec::with_capacity(points);

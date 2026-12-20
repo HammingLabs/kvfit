@@ -66,21 +66,39 @@ pub async fn execute_calibrate(args: &CalibrateArgs) -> Result<CalibrationProfil
         .map_err(|err| format!("failed to build HTTP client: {err}"))?;
     let inv_scale = 1.0 / args.time_scale.clamp(1e-4, 10.0);
 
-    // Probe 1: B=1 short unique prompt, 32 output tokens -> single-request decode TPOT.
-    let short_prompt = unique_token_prompt(101, 128);
-    let p1 = send_sse_request(&client, &args.url, &loaded.model_id, &short_prompt, 32).await?;
-    let short_len = p1
-        .prompt_tokens
-        .unwrap_or_else(|| tokenize_approx(&short_prompt).len() as u32);
-    let short_decode_tpot_ms = (p1.tpot_ms * inv_scale).max(0.01);
+    // Warmup request (discarded) to avoid cold JIT / CUDA-graph overhead skewing Probe 1.
+    let warmup_prompt = unique_token_prompt(99, 32);
+    let _ = send_sse_request(&client, &args.url, &loaded.model_id, &warmup_prompt, 8).await;
 
-    // Probe 2: B=1 long unique prompt (~2048 BPE tokens), 4 output tokens -> prefill TTFT.
-    let long_prompt = unique_token_prompt(202, 2048);
-    let p2 = send_sse_request(&client, &args.url, &loaded.model_id, &long_prompt, 4).await?;
-    let long_len = p2
-        .prompt_tokens
-        .unwrap_or_else(|| tokenize_approx(&long_prompt).len() as u32);
-    let long_prefill_ttft_ms = (p2.ttft_ms * inv_scale).max(0.1);
+    // Probe 1: B=1 short unique prompts (median of 3), 32 output tokens -> single-request decode TPOT.
+    let mut short_tpots = Vec::with_capacity(3);
+    let mut short_len = 128_u32;
+    for rep in 0..3_u64 {
+        let short_prompt = unique_token_prompt(101 + rep, 128);
+        let p1 = send_sse_request(&client, &args.url, &loaded.model_id, &short_prompt, 32).await?;
+        short_len = p1
+            .prompt_tokens
+            .unwrap_or_else(|| tokenize_approx(&short_prompt).len() as u32);
+        short_tpots.push((p1.tpot_ms * inv_scale).max(0.01));
+    }
+    let short_decode_tpot_ms = QuantileSummary::from_samples(&mut short_tpots)
+        .p50_ms
+        .max(0.01);
+
+    // Probe 2: B=1 long unique prompts (median of 3, ~2048 BPE tokens), 4 output tokens -> prefill TTFT.
+    let mut long_ttfts = Vec::with_capacity(3);
+    let mut long_len = 2048_u32;
+    for rep in 0..3_u64 {
+        let long_prompt = unique_token_prompt(202 + rep, 2048);
+        let p2 = send_sse_request(&client, &args.url, &loaded.model_id, &long_prompt, 4).await?;
+        long_len = p2
+            .prompt_tokens
+            .unwrap_or_else(|| tokenize_approx(&long_prompt).len() as u32);
+        long_ttfts.push((p2.ttft_ms * inv_scale).max(0.1));
+    }
+    let long_prefill_ttft_ms = QuantileSummary::from_samples(&mut long_ttfts)
+        .p50_ms
+        .max(0.1);
 
     // Probe 3: B=16 concurrent unique decode requests -> batched decode TPOT.
     let batch_size: u32 = 16;

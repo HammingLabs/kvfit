@@ -134,6 +134,59 @@ fn calibration_fitter_recovers_injected_roofline_parameters() {
 }
 
 #[test]
+fn calibration_fitter_recovers_moe_high_sched_overhead_parameters() {
+    let model = ModelSpec::from_hf_config_json(QWEN3_30B_A3B).expect("Qwen3-30B-A3B parses");
+    let gpu = lookup_gpu("A100-80GB-SXM").expect("A100 exists");
+    let mem_cfg = MemoryConfig::default_for_model(&model, 1);
+    let budget = MemoryBudget::compute(&model, &gpu, &mem_cfg).expect("budget computes");
+
+    let injected = CalibrationProfile {
+        eta_c: 0.48,
+        eta_m: 0.74,
+        t_sched_ms: 3.40,
+        smooth_max_p: None,
+        calibrated: true,
+        source_note: None,
+    };
+    let truth = RooflineModel::new(&model, &gpu, &mem_cfg, &budget, &injected)
+        .expect("truth roofline builds");
+
+    let obs = CalibrationObservation {
+        short_prompt_tokens: 128,
+        short_decode_tpot_ms: truth.steady_decode_step_ms(1, 160),
+        long_prompt_tokens: 2048,
+        long_prefill_ttft_ms: truth.isolated_prefill_ms(0, 2048, mem_cfg.max_num_batched_tokens),
+        batch_size: 16,
+        batch_context_tokens: 272,
+        batch_decode_tpot_ms: truth.steady_decode_step_ms(16, 272),
+    };
+
+    let fitted = fit_calibration(
+        &model,
+        &gpu,
+        &mem_cfg,
+        &budget,
+        obs,
+        Some("moe-unit-test".to_owned()),
+    )
+    .expect("MoE fit succeeds");
+
+    let err_c = (fitted.eta_c - injected.eta_c).abs() / injected.eta_c;
+    let err_m = (fitted.eta_m - injected.eta_m).abs() / injected.eta_m;
+    let err_s = (fitted.t_sched_ms - injected.t_sched_ms).abs();
+    assert!(
+        err_c <= 0.05 && err_m <= 0.05 && err_s <= 0.25,
+        "MoE recovery failed: fitted=({:.2}, {:.2}, {:.2}ms), truth=({:.2}, {:.2}, {:.2}ms)",
+        fitted.eta_c,
+        fitted.eta_m,
+        fitted.t_sched_ms,
+        injected.eta_c,
+        injected.eta_m,
+        injected.t_sched_ms
+    );
+}
+
+#[test]
 fn radix_tree_auditor_detects_early_uuid_prefix_breakage() {
     let shared_system = "You are an infrastructure capacity planning assistant analyzing vLLM serving topologies and PagedAttention KV block budgets across GPU fleets. ".repeat(12);
     let clean_prompts: Vec<String> = (0..20)
