@@ -79,8 +79,8 @@ function renderCliffSvg(report) {
   const slaMs = Number(el("sla-ttft").value) || 800;
 
   const width = 760;
-  const height = 260;
-  const pad = { top: 20, right: 24, bottom: 38, left: 64 };
+  const height = 288;
+  const pad = { top: 34, right: 24, bottom: 50, left: 64 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -107,7 +107,7 @@ function renderCliffSvg(report) {
   let xTicks = "";
   for (const pt of bCurve) {
     const x = sx(pt.rps).toFixed(1);
-    xTicks += `<text x="${x}" y="${height - 12}" text-anchor="middle" fill="#9aa7bd" font-size="11" font-family="monospace">${pt.rps.toFixed(1)}</text>`;
+    xTicks += `<text x="${x}" y="${height - 26}" text-anchor="middle" fill="#9aa7bd" font-size="11" font-family="monospace">${pt.rps.toFixed(1)}</text>`;
   }
 
   const preemptDots = bCurve
@@ -120,6 +120,12 @@ function renderCliffSvg(report) {
 
   el("cliff-chart").innerHTML = `
     <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Uniform vs Bursty p99 TTFT saturation cliff">
+      <rect x="${pad.left}" y="12" width="12" height="3" fill="#38bdf8" />
+      <text x="${pad.left + 18}" y="17" fill="#e6ecf5" font-size="11" font-family="monospace">Uniform (c_a^2 = 0)</text>
+      <rect x="${pad.left + 178}" y="12" width="12" height="3" fill="#f97316" />
+      <text x="${pad.left + 196}" y="17" fill="#e6ecf5" font-size="11" font-family="monospace">Bursty (c_a^2 = ${report.cliff.bursty_cv2.toFixed(1)})</text>
+      <circle cx="${pad.left + 368}" cy="13.5" r="4" fill="#ef4444" />
+      <text x="${pad.left + 378}" y="17" fill="#e6ecf5" font-size="11" font-family="monospace">KV Preemptions > 0</text>
       ${yTicks}
       <line x1="${pad.left}" y1="${slaY}" x2="${width - pad.right}" y2="${slaY}" stroke="#22c55e" stroke-dasharray="5,4" stroke-width="1.5" />
       <text x="${width - pad.right}" y="${Number(slaY) - 6}" text-anchor="end" fill="#22c55e" font-size="11" font-family="monospace">SLA p99 TTFT = ${slaMs}ms</text>
@@ -127,14 +133,23 @@ function renderCliffSvg(report) {
       <polyline fill="none" stroke="#f97316" stroke-width="2.5" points="${poly(bCurve)}" />
       ${preemptDots}
       ${xTicks}
-      <text x="${pad.left + plotW / 2}" y="${height - 1}" text-anchor="middle" fill="#9aa7bd" font-size="11">Offered Arrival Rate (RPS)</text>
-      <rect x="${pad.left + 8}" y="${pad.top + 4}" width="10" height="3" fill="#38bdf8" />
-      <text x="${pad.left + 22}" y="${pad.top + 9}" fill="#e6ecf5" font-size="11" font-family="monospace">Uniform (c_a^2 = 0)</text>
-      <rect x="${pad.left + 175}" y="${pad.top + 4}" width="10" height="3" fill="#f97316" />
-      <text x="${pad.left + 189}" y="${pad.top + 9}" fill="#e6ecf5" font-size="11" font-family="monospace">Bursty (c_a^2 = ${report.cliff.bursty_cv2.toFixed(1)})</text>
-      <circle cx="${pad.left + 350}" cy="${pad.top + 5}" r="4" fill="#ef4444" />
-      <text x="${pad.left + 359}" y="${pad.top + 9}" fill="#e6ecf5" font-size="11" font-family="monospace">KV Preemptions > 0</text>
+      <text x="${pad.left + plotW / 2}" y="${height - 6}" text-anchor="middle" fill="#9aa7bd" font-size="11">Offered Arrival Rate (RPS)</text>
     </svg>`;
+}
+
+function formatMemoryWarning(w) {
+  switch (w.kind) {
+    case "mla_latent_replication":
+      return `MLA latent KV cache is replicated across all TP=${w.tp_size} ranks (enable Data-Parallel Attention to shard).`;
+    case "kv_head_replication":
+      return `Only ${w.num_kv_heads} KV heads across TP=${w.tp_size}; KV heads are replicated ${w.replication_factor}x per rank.`;
+    case "fp8_kv_unsupported":
+      return `${w.gpu_name} lacks native FP8 KV-cache scaling; using BF16/FP16 KV is recommended.`;
+    case "weights_exceed_vram":
+      return `Model weights exceed usable VRAM on this rank; increase TP size or use tighter weight quantization.`;
+    default:
+      return typeof w === "string" ? w : Object.values(w).join(" ");
+  }
 }
 
 function recompute() {
@@ -189,7 +204,7 @@ function recompute() {
     const warnBox = el("warnings-box");
     if (report.memory.warnings.length > 0) {
       warnBox.hidden = false;
-      warnBox.textContent = report.memory.warnings.map((w) => JSON.stringify(w)).join(" | ");
+      warnBox.textContent = report.memory.warnings.map(formatMemoryWarning).join(" | ");
     } else {
       warnBox.hidden = true;
     }
