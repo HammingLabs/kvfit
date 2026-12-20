@@ -1,0 +1,8 @@
+{
+  "eta_c": 0.65,
+  "eta_m": 0.72,
+  "t_sched_ms": 0.05,
+  "smooth_max_p": null,
+  "calibrated": true,
+  "source_note": "calibrated against http://127.0.0.1:8000/v1 (NousResearch/Meta-Llama-3.1-8B-Instruct on A100-80GB-SXM)"
+}

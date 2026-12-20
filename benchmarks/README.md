@@ -8,6 +8,10 @@ This directory contains reproducible scripts for:
    - 30-second `kvfit calibrate` profile fit + Uniform vs. Bursty (`c_a^2 = 0, 1, 4, 9`) RPS sweeps (target: `<= 20%` cliff RPS error).
    - Injected dynamic-UUID prefix-cache breakage experiment verifying `kvfit bench` mismatch attribution.
 
+## Archived Live GPU Runs
+
+- **[`results/2026-12-20-a100-80gb/`](results/2026-12-20-a100-80gb/README.md):** Verbatim validation against live `vLLM 0.35.0` on `NVIDIA A100-SXM4-80GB` (Driver 580.82.07, CUDA 13.0, PyTorch 2.14.0+cu130) covering 4-architecture KV-cache accuracy (`+0.14%` to `+4.12%`), calibrated Uniform/Bursty latency cliffs (`+1.8%` Uniform / `-17.8%` Bursty), and live silent prefix-cache breakage detection.
+
 ## Reproducibility Policy
 
 No hand-typed or synthetic GPU benchmark measurements are committed to this repository. Raw outputs from `run_validation.sh` are archived verbatim under `benchmarks/results/<YYYY-MM-DD>/` together with `nvidia-smi`, `vllm --version`, and `kvfit --version` metadata.

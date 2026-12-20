@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kvfit_version": "0.1.0",
+  "endpoint_url": "http://127.0.0.1:8000/v1",
+  "model": "Qwen/Qwen3-30B-A3B",
+  "total_requests": 16,
+  "succeeded_requests": 16,
+  "failed_requests": 0,
+  "elapsed_s": 4.050464206,
+  "achieved_rps": 3.95016452096997,
+  "output_tokens_per_s": 126.40526467103903,
+  "ttft": {
+    "mean_ms": 74.882022875,
+    "p50_ms": 65.09745000000001,
+    "p90_ms": 71.169015,
+    "p95_ms": 108.85646825,
+    "p99_ms": 195.44580004999995,
+    "max_ms": 217.093133
+  },
+  "tpot": {
+    "mean_ms": 9.040672635080645,
+    "p50_ms": 8.849165354838709,
+    "p90_ms": 10.014389951612905,
+    "p95_ms": 10.606097185483874,
+    "p99_ms": 10.749889450000001,
+    "max_ms": 10.785837516129034
+  },
+  "e2e": {
+    "mean_ms": 355.14287456249997,
+    "p50_ms": 339.641253,
+    "p90_ms": 384.35682,
+    "p95_ms": 437.48789150000005,
+    "p99_ms": 522.7174415,
+    "max_ms": 544.0248290000001
+  },
+  "prefix_audit": {
+    "block_size": 16,
+    "total_prompts": 16,
+    "total_aligned_blocks": 3296,
+    "cached_hit_blocks": 2820,
+    "theoretical_hit_rate": 0.8555825242718447,
+    "per_prompt_hit_rates": [
+      0.0,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301,
+      0.912621359223301
+    ],
+    "first_divergence_histogram": [
+      {
+        "token_offset_start": 3008,
+        "token_offset_end": 3024,
+        "request_count": 15
+      }
+    ],
+    "early_divergence_detected": false
+  },
+  "prefix_mismatch": {
+    "theoretical_hit_rate": 0.8555825242718447,
+    "cold_p50_ttft_ms": 217.093133,
+    "warm_p50_ttft_ms": 64.888203,
+    "observed_ttft_reduction": 0.7011043043908717,
+    "mismatch_detected": false,
+    "summary": "Prefix caching verified: 85.6% theoretical overlap yielded 70.1% TTFT reduction (cold p50=217.1ms -> warm p50=64.9ms)."
+  }
+}

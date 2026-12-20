@@ -1,0 +1,32 @@
+[
+  {
+    "rps": 5.5,
+    "num_requests": 150,
+    "p50_ttft_ms": 225.6,
+    "p95_ttft_ms": 478.5,
+    "p99_ttft_ms": 528.4,
+    "p50_tpot_ms": 19.2,
+    "p99_tpot_ms": 32.4,
+    "achieved_rps": 5.93
+  },
+  {
+    "rps": 6.5,
+    "num_requests": 150,
+    "p50_ttft_ms": 262.9,
+    "p95_ttft_ms": 489.6,
+    "p99_ttft_ms": 570.7,
+    "p50_tpot_ms": 22.5,
+    "p99_tpot_ms": 38.1,
+    "achieved_rps": 6.92
+  },
+  {
+    "rps": 8.0,
+    "num_requests": 150,
+    "p50_ttft_ms": 306.9,
+    "p95_ttft_ms": 569.7,
+    "p99_ttft_ms": 603.7,
+    "p50_tpot_ms": 26.1,
+    "p99_tpot_ms": 60.3,
+    "achieved_rps": 8.35
+  }
+]

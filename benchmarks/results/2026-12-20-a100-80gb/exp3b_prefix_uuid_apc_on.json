@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kvfit_version": "0.1.0",
+  "endpoint_url": "http://127.0.0.1:8000/v1",
+  "model": "Qwen/Qwen3-30B-A3B",
+  "total_requests": 16,
+  "succeeded_requests": 16,
+  "failed_requests": 0,
+  "elapsed_s": 4.32106637,
+  "achieved_rps": 3.702789688925792,
+  "output_tokens_per_s": 118.48927004562535,
+  "ttft": {
+    "mean_ms": 211.116555,
+    "p50_ms": 211.352758,
+    "p90_ms": 217.75321350000002,
+    "p95_ms": 219.60824075,
+    "p99_ms": 220.88086414999998,
+    "max_ms": 221.19902
+  },
+  "tpot": {
+    "mean_ms": 32.27509440725807,
+    "p50_ms": 35.86779485483871,
+    "p90_ms": 40.20725811290323,
+    "p95_ms": 40.230328887096775,
+    "p99_ms": 40.24770151935484,
+    "max_ms": 40.252044677419356
+  },
+  "e2e": {
+    "mean_ms": 1211.644481625,
+    "p50_ms": 1324.450967,
+    "p90_ms": 1460.4653635,
+    "p95_ms": 1461.1396557500002,
+    "p99_ms": 1462.11805115,
+    "max_ms": 1462.36265
+  },
+  "prefix_audit": {
+    "block_size": 16,
+    "total_prompts": 16,
+    "total_aligned_blocks": 3312,
+    "cached_hit_blocks": 0,
+    "theoretical_hit_rate": 0.0,
+    "per_prompt_hit_rates": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "first_divergence_histogram": [
+      {
+        "token_offset_start": 0,
+        "token_offset_end": 16,
+        "request_count": 15
+      }
+    ],
+    "early_divergence_detected": true
+  },
+  "prefix_mismatch": {
+    "theoretical_hit_rate": 0.0,
+    "cold_p50_ttft_ms": 211.352758,
+    "warm_p50_ttft_ms": 211.352758,
+    "observed_ttft_reduction": 0.0,
+    "mismatch_detected": false,
+    "summary": "Low corpus prefix overlap (0.0% aligned blocks); check first-divergence histogram for early dynamic tokens."
+  }
+}

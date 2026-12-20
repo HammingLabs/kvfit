@@ -1,0 +1,11 @@
+{
+  "date_utc": "2026-12-20",
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "vram_mib": 81920,
+  "nvidia_driver": "580.82.07",
+  "cuda": "13.0",
+  "pytorch": "2.14.0+cu130",
+  "vllm": "0.35.0",
+  "kvfit": "0.1.0",
+  "host": "Google Colab A100-SXM4-80GB (single GPU, TP=1)"
+}

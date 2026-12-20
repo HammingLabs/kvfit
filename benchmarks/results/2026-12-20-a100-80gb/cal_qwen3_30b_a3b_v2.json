@@ -1,0 +1,8 @@
+{
+  "eta_c": 0.38,
+  "eta_m": 0.98,
+  "t_sched_ms": 3.3500000000000005,
+  "smooth_max_p": null,
+  "calibrated": true,
+  "source_note": "calibrated against http://127.0.0.1:8000/v1 (Qwen/Qwen3-30B-A3B on A100-80GB-SXM)"
+}

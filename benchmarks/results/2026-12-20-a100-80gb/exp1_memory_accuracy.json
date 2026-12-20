@@ -1,0 +1,58 @@
+[
+  {
+    "label": "llama31_8b_gqa",
+    "model_id": "NousResearch/Meta-Llama-3.1-8B-Instruct",
+    "ready": true,
+    "kvfit_weights_gib": 14.958,
+    "kvfit_avail_kv_gib": 54.703,
+    "kvfit_blocks": 28008,
+    "kvfit_tok_cap": 448128,
+    "vllm_log_highlights": [
+      "(EngineCore pid=4194) INFO 12-20 16:49:09 [model_runner.py:461] Model loading took 14.96 GiB memory and 58.948473 seconds",
+      "(EngineCore pid=4194) INFO 12-20 16:51:28 [gpu_worker.py:866] Available KV cache memory: 55.18 GiB",
+      "(EngineCore pid=4194) INFO 12-20 16:51:44 [kv_cache_utils.py:1218] GPU KV cache size: 447,488 tokens, Maximum concurrency for 8,192 tokens per request: 54.62x"
+    ]
+  },
+  {
+    "label": "mistral_7b_swa",
+    "model_id": "mistralai/Mistral-7B-v0.1",
+    "ready": true,
+    "kvfit_weights_gib": 13.489,
+    "kvfit_avail_kv_gib": 56.264,
+    "kvfit_blocks": 28807,
+    "kvfit_tok_cap": 460912,
+    "vllm_log_highlights": [
+      "(EngineCore pid=5720) INFO 12-20 16:53:24 [model_runner.py:461] Model loading took 13.5 GiB memory and 50.511956 seconds",
+      "(EngineCore pid=5720) INFO 12-20 16:53:44 [gpu_worker.py:866] Available KV cache memory: 57.34 GiB",
+      "(EngineCore pid=5720) INFO 12-20 16:53:58 [kv_cache_utils.py:1218] GPU KV cache size: 460,276 tokens, Maximum concurrency for 8,192 tokens per request: 56.19x"
+    ]
+  },
+  {
+    "label": "deepseek_v2_lite_mla",
+    "model_id": "deepseek-ai/DeepSeek-V2-Lite-Chat",
+    "ready": true,
+    "kvfit_weights_gib": 29.256,
+    "kvfit_avail_kv_gib": 40.669,
+    "kvfit_blocks": 87746,
+    "kvfit_tok_cap": 1403936,
+    "vllm_log_highlights": [
+      "(EngineCore pid=6593) INFO 12-20 16:56:38 [model_runner.py:461] Model loading took 29.32 GiB memory and 110.951020 seconds",
+      "(EngineCore pid=6593) INFO 12-20 16:57:07 [gpu_worker.py:866] Available KV cache memory: 41.04 GiB",
+      "(EngineCore pid=6593) INFO 12-20 16:57:43 [kv_cache_utils.py:1218] GPU KV cache size: 1,359,872 tokens, Maximum concurrency for 8,192 tokens per request: 166.00x"
+    ]
+  },
+  {
+    "label": "qwen3_30b_a3b_moe",
+    "model_id": "Qwen/Qwen3-30B-A3B",
+    "ready": true,
+    "kvfit_weights_gib": 56.87,
+    "kvfit_avail_kv_gib": 13.08,
+    "kvfit_blocks": 8929,
+    "kvfit_tok_cap": 142864,
+    "vllm_log_highlights": [
+      "(EngineCore pid=8372) INFO 12-20 17:03:38 [model_runner.py:461] Model loading took 56.88 GiB memory and 197.711023 seconds",
+      "(EngineCore pid=8372) INFO 12-20 17:04:12 [gpu_worker.py:866] Available KV cache memory: 13.49 GiB",
+      "(EngineCore pid=8372) INFO 12-20 17:04:46 [kv_cache_utils.py:1218] GPU KV cache size: 137,216 tokens, Maximum concurrency for 8,192 tokens per request: 16.75x"
+    ]
+  }
+]
