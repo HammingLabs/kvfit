@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" fill="none">
+  <defs>
+    <linearGradient id="kvfFav" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4be4ff"/>
+      <stop offset=".55" stop-color="#3077ff"/>
+      <stop offset="1" stop-color="#8b5cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="36" height="36" rx="8" fill="#07111f"/>
+  <rect x="6.5" y="6.5" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)"/>
+  <rect x="14.9" y="6.5" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)"/>
+  <rect x="23.3" y="6.5" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)" opacity=".45"/>
+  <rect x="6.5" y="14.9" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)"/>
+  <rect x="14.9" y="14.9" width="6.2" height="6.2" rx="1.6" fill="#b9f33d"/>
+  <rect x="23.3" y="14.9" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)" opacity=".3"/>
+  <rect x="6.5" y="23.3" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)"/>
+  <rect x="14.9" y="23.3" width="6.2" height="6.2" rx="1.6" fill="url(#kvfFav)" opacity=".65"/>
+  <rect x="23.3" y="23.3" width="6.2" height="6.2" rx="1.6" fill="rgba(255,255,255,.16)"/>
+</svg>

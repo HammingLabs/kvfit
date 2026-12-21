@@ -1,193 +1,368 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>kvfit — Queueing-Theoretic vLLM &amp; SGLang Capacity Sizer</title>
-  <link rel="stylesheet" href="./kvfit.css" />
-</head>
-<body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <div>
-        <h1>kvfit</h1>
-        <p class="subtitle">Queueing-theoretic vLLM / SGLang capacity sizer, PagedAttention KV-cache budgeter, and bursty saturation cliff simulator (Rust + WebAssembly)</p>
-      </div>
-      <div class="meta-links">
-        <span id="wasm-status" class="badge">Loading WASM...</span>
-        <a href="https://github.com/HammingLabs/kvfit" target="_blank" rel="noopener">GitHub</a>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07111f" />
+    <title>kvfit — vLLM &amp; SGLang Capacity Sizer | Hamming Labs</title>
+    <meta
+      name="description"
+      content="Offline PagedAttention KV-cache budgeter, bursty continuous-batching DES simulator, and vLLM/SGLang flag synthesizer in Rust + WebAssembly by Hamming Labs."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./kvfit.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f4f7fb; color: #07111f; font-family: "DM Sans", sans-serif; }
+      .kvf-topbar {
+        background: #07111f;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 13px 4vw;
+      }
+      .kvf-topbar-inner {
+        max-width: 1440px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .kvf-hl-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #fff;
+        font: 600 13.5px/1 Manrope, sans-serif;
+        letter-spacing: 0.04em;
+      }
+      .kvf-hl-brand em { font-style: normal; color: rgba(255, 255, 255, 0.58); }
+      .kvf-hl-sep { color: rgba(255, 255, 255, 0.28); font-size: 13px; }
+      .kvf-hl-crumb {
+        font: 600 10.5px/1 Manrope, sans-serif;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #4be4ff;
+      }
+      .kvf-footer {
+        background: #07111f;
+        color: rgba(255, 255, 255, 0.52);
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 22px 4vw;
+        font: 400 12.5px/1.5 "DM Sans", sans-serif;
+      }
+      .kvf-footer-inner {
+        max-width: 1440px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .kvf-footer a { color: rgba(255, 255, 255, 0.78); text-decoration: none; }
+      .kvf-footer a:hover { color: #b9f33d; }
+      .kvf-footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body class="kvf-standalone">
+    <div class="kvf-topbar">
+      <div class="kvf-topbar-inner">
+        <a class="kvf-hl-brand" href="https://hamminglabs.com/open-source/kvfit/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <defs>
+              <linearGradient id="hlMini" x1="6" y1="27" x2="26" y2="5" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#4be4ff" />
+                <stop offset=".55" stop-color="#3077ff" />
+                <stop offset="1" stop-color="#8b5cff" />
+              </linearGradient>
+            </defs>
+            <rect width="32" height="32" rx="7" fill="#0d1b32" stroke="rgba(255,255,255,.16)" />
+            <rect x="6" y="13.6" width="20" height="4.6" rx="1.8" fill="url(#hlMini)" />
+            <rect x="6" y="5" width="4.6" height="22" rx="2.2" fill="url(#hlMini)" />
+            <rect x="21.4" y="5" width="4.6" height="22" rx="2.2" fill="url(#hlMini)" />
+            <rect x="13.6" y="13.6" width="4.8" height="4.8" rx="1.4" fill="#b9f33d" />
+          </svg>
+          <span>Hamming <em>Labs</em></span>
+          <span class="kvf-hl-sep">/</span>
+          <span class="kvf-hl-crumb">Open Source</span>
+        </a>
+        <div class="kvf-hero-links">
+          <a class="kvf-pill-link" href="https://hamminglabs.com/open-source/kvfit/" target="_blank" rel="noopener">Overview &amp; Guide ↗</a>
+          <a class="kvf-pill-link" href="https://github.com/HammingLabs/kvfit" target="_blank" rel="noopener">GitHub ↗</a>
+          <a class="kvf-pill-link" href="https://crates.io/crates/kvfit-cli" target="_blank" rel="noopener">crates.io ↗</a>
+        </div>
       </div>
     </div>
-  </header>
 
-  <main class="container layout">
-    <section class="panel controls-panel" aria-label="Sizing parameters">
-      <h2>Model &amp; Hardware</h2>
-
-      <div class="field">
-        <label for="preset-select">Preset Model</label>
-        <select id="preset-select"></select>
-      </div>
-
-      <div class="field">
-        <label for="hf-repo-input">Or Fetch Hugging Face Repo <code>config.json</code></label>
-        <div class="inline-row">
-          <input id="hf-repo-input" type="text" placeholder="e.g. Qwen/Qwen3-32B" />
-          <button id="hf-fetch-btn" type="button">Fetch</button>
+    <section class="kvf-hero-band">
+      <div class="kvf-hero-inner">
+        <div>
+          <div class="kvf-brand-row">
+            <svg class="kvfit-mark" viewBox="0 0 36 36" width="42" height="42" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="kvfGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#4be4ff" />
+                  <stop offset=".55" stop-color="#3077ff" />
+                  <stop offset="1" stop-color="#8b5cff" />
+                </linearGradient>
+              </defs>
+              <rect x="1" y="1" width="34" height="34" rx="7" fill="#07111f" stroke="rgba(75,228,255,.32)" stroke-width="1.2" />
+              <rect x="6.5" y="6.5" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" />
+              <rect x="14.9" y="6.5" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" />
+              <rect x="23.3" y="6.5" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" opacity=".45" />
+              <rect x="6.5" y="14.9" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" />
+              <rect x="14.9" y="14.9" width="6.2" height="6.2" rx="1.6" fill="#b9f33d" />
+              <rect x="23.3" y="14.9" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" opacity=".3" />
+              <rect x="6.5" y="23.3" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" />
+              <rect x="14.9" y="23.3" width="6.2" height="6.2" rx="1.6" fill="url(#kvfGrad)" opacity=".65" />
+              <rect x="23.3" y="23.3" width="6.2" height="6.2" rx="1.6" fill="rgba(255,255,255,.14)" />
+            </svg>
+            <div>
+              <div class="kvf-brand-title">
+                <h1 class="kvf-wordmark">kvfit</h1>
+                <span class="kvf-badge"><span class="kvf-badge-dot"></span><span id="kvf-version">Loading WASM…</span></span>
+              </div>
+              <p class="kvf-subtitle">
+                Offline PagedAttention KV-cache budgeter, bursty continuous-batching DES, and vLLM/SGLang flag synthesizer — running locally in WebAssembly.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="kvf-hero-links">
+          <a class="kvf-pill-link accent" href="https://github.com/HammingLabs/kvfit/releases/tag/v0.1.0" target="_blank" rel="noopener">Download CLI v0.1.0 ↗</a>
         </div>
       </div>
-
-      <details class="config-drawer">
-        <summary>Paste / Inspect Raw <code>config.json</code></summary>
-        <textarea id="raw-config-input" rows="8" spellcheck="false"></textarea>
-      </details>
-
-      <div class="grid-2">
-        <div class="field">
-          <label for="gpu-select">GPU</label>
-          <select id="gpu-select"></select>
-        </div>
-        <div class="field">
-          <label for="tp-select">Tensor Parallel (TP)</label>
-          <select id="tp-select">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="4">4</option>
-            <option value="8">8</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label for="weight-dtype-select">Weight Dtype</label>
-          <select id="weight-dtype-select">
-            <option value="auto" selected>Auto (from config)</option>
-            <option value="bf16">BF16 (2 B)</option>
-            <option value="fp8">FP8 (1 B)</option>
-            <option value="int8">INT8 (~1.04 B)</option>
-            <option value="int4">INT4-g128 (~0.54 B)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="kv-dtype-select">KV Cache Dtype</label>
-          <select id="kv-dtype-select">
-            <option value="bf16">BF16 (2 B)</option>
-            <option value="fp8" selected>FP8 (1 B)</option>
-            <option value="int4">INT4 (0.55 B)</option>
-          </select>
-        </div>
-      </div>
-
-      <h2>Workload &amp; Burstiness</h2>
-
-      <div class="grid-2">
-        <div class="field">
-          <label for="prompt-tokens">Mean Prompt Tokens</label>
-          <input id="prompt-tokens" type="number" min="16" max="131072" value="4096" />
-        </div>
-        <div class="field">
-          <label for="output-tokens">Mean Output Tokens</label>
-          <input id="output-tokens" type="number" min="4" max="32768" value="512" />
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label for="rps-input">Target RPS (&lambda;)</label>
-          <input id="rps-input" type="number" min="0.1" max="500" step="0.1" value="2.0" />
-        </div>
-        <div class="field">
-          <label for="prefix-hit">Prefix Hit Rate (<span id="prefix-hit-val">50%</span>)</label>
-          <input id="prefix-hit" type="range" min="0" max="0.95" step="0.05" value="0.50" />
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="burstiness-slider">Arrival Burstiness c<sub>a</sub><sup>2</sup>: <strong id="burstiness-val">4.0</strong> (0 = Uniform, 1 = Poisson, 4&ndash;16 = Agentic Burst)</label>
-        <input id="burstiness-slider" type="range" min="0" max="16" step="0.5" value="4.0" />
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <label for="sla-ttft">p99 TTFT SLA (ms)</label>
-          <input id="sla-ttft" type="number" min="50" max="30000" step="50" value="800" />
-        </div>
-        <div class="field">
-          <label for="sla-tpot">p99 TPOT SLA (ms)</label>
-          <input id="sla-tpot" type="number" min="5" max="1000" step="5" value="40" />
-        </div>
-      </div>
-
-      <p class="prior-note">Uncalibrated roofline priors (<code>eta_c=0.55</code>, <code>eta_m=0.72</code>, <code>t_sched=0.35ms</code>). Run <code>kvfit calibrate</code> against your endpoint to fit measured hardware curves.</p>
     </section>
 
-    <section class="results-column" aria-label="Sizing outputs">
-      <div id="error-banner" class="error-banner" hidden></div>
-
-      <div class="kpi-grid" id="kpi-grid">
-        <article class="kpi-card">
-          <span class="kpi-label">Available KV Pool / Rank</span>
-          <strong class="kpi-value" id="kpi-kv">--</strong>
-          <span class="kpi-sub" id="kpi-blocks">--</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">Bursty SLA Cliff</span>
-          <strong class="kpi-value" id="kpi-bursty-cliff">--</strong>
-          <span class="kpi-sub" id="kpi-uniform-cliff">--</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">Min GPUs (Bursty SLA)</span>
-          <strong class="kpi-value" id="kpi-gpus">--</strong>
-          <span class="kpi-sub" id="kpi-cost">--</span>
-        </article>
-        <article class="kpi-card">
-          <span class="kpi-label">Target p99 TTFT / Preemptions</span>
-          <strong class="kpi-value" id="kpi-ttft">--</strong>
-          <span class="kpi-sub" id="kpi-preempt">--</span>
-        </article>
+    <div class="kvf-scenario-bar">
+      <div class="kvf-scenario-inner" id="kvf-scenarios">
+        <span class="kvf-scenario-label">Scenarios</span>
+        <button type="button" class="kvf-scenario-btn kvf-scenario-custom" id="kvf-open-custom">+ Paste custom config.json</button>
       </div>
+    </div>
 
-      <div id="warnings-box" class="warnings-box" hidden></div>
+    <main class="kvf-workbench">
+      <div class="kvf-shell">
+        <aside class="kvf-rail" aria-label="Sizing configuration">
+          <div class="kvf-card">
+            <div class="kvf-card-head">
+              <h2 class="kvf-card-eyebrow"><span class="kvf-step-num">01</span> Model &amp; Hardware</h2>
+              <span class="kvf-card-meta">TP 1–8 · 12 GPUs</span>
+            </div>
 
-      <section class="panel">
-        <h2>Per-GPU VRAM &amp; PagedAttention KV Budget</h2>
-        <div id="vram-chart" class="svg-wrap"></div>
-      </section>
+            <div class="kvf-field">
+              <div class="kvf-label-row"><label class="kvf-label" for="kvf-model">Model Preset</label></div>
+              <select id="kvf-model" class="kvf-select"></select>
+              <div id="kvf-arch-pill" class="kvf-arch-pill">Loading model specification…</div>
+            </div>
 
-      <section class="panel">
-        <h2>Uniform (c<sub>a</sub><sup>2</sup>=0) vs. Bursty p99 TTFT Saturation Cliff</h2>
-        <div id="cliff-chart" class="svg-wrap"></div>
-      </section>
+            <div class="kvf-field">
+              <div class="kvf-label-row"><label class="kvf-label" for="kvf-gpu">Target GPU</label></div>
+              <select id="kvf-gpu" class="kvf-select"></select>
+            </div>
 
-      <section class="panel">
-        <h2>Recommended Serving Commands</h2>
-        <div class="cmd-block">
-          <div class="cmd-header">
-            <span>vLLM</span>
-            <button type="button" class="copy-btn" data-copy-target="vllm-cmd">Copy</button>
+            <div class="kvf-field">
+              <div class="kvf-label-row"><span class="kvf-label">Tensor Parallelism (TP)</span></div>
+              <div class="kvf-seg" id="kvf-tp-seg" role="group" aria-label="Tensor parallelism">
+                <button type="button" data-val="1" class="active">1</button>
+                <button type="button" data-val="2">2</button>
+                <button type="button" data-val="4">4</button>
+                <button type="button" data-val="8">8</button>
+              </div>
+            </div>
+
+            <div class="kvf-grid-2">
+              <div class="kvf-field">
+                <div class="kvf-label-row"><span class="kvf-label">Weights</span></div>
+                <div class="kvf-seg" id="kvf-wdtype-seg" role="group" aria-label="Weight precision">
+                  <button type="button" data-val="bf16" class="active">BF16</button>
+                  <button type="button" data-val="fp8">FP8</button>
+                  <button type="button" data-val="int4">INT4</button>
+                </div>
+              </div>
+              <div class="kvf-field">
+                <div class="kvf-label-row"><span class="kvf-label">KV Cache</span></div>
+                <div class="kvf-seg" id="kvf-kvdtype-seg" role="group" aria-label="KV cache precision">
+                  <button type="button" data-val="bf16">BF16</button>
+                  <button type="button" data-val="fp8" class="active">FP8</button>
+                  <button type="button" data-val="int4">INT4</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <pre id="vllm-cmd"></pre>
-        </div>
-        <div class="cmd-block">
-          <div class="cmd-header">
-            <span>SGLang</span>
-            <button type="button" class="copy-btn" data-copy-target="sglang-cmd">Copy</button>
-          </div>
-          <pre id="sglang-cmd"></pre>
-        </div>
-        <div class="cmd-block">
-          <div class="cmd-header">
-            <span>Live Verification (CLI)</span>
-            <button type="button" class="copy-btn" data-copy-target="bench-cmd">Copy</button>
-          </div>
-          <pre id="bench-cmd"></pre>
-        </div>
-        <ul id="rationale-list" class="rationale-list"></ul>
-      </section>
-    </section>
-  </main>
 
-  <script type="module" src="./kvfit.js"></script>
-</body>
+          <div class="kvf-card">
+            <div class="kvf-card-head">
+              <h2 class="kvf-card-eyebrow"><span class="kvf-step-num">02</span> Traffic &amp; Burstiness</h2>
+              <span class="kvf-card-meta">DES · seed=42</span>
+            </div>
+
+            <div class="kvf-grid-2">
+              <div class="kvf-field">
+                <div class="kvf-label-row"><label class="kvf-label" for="kvf-prompt">Prompt Tokens</label></div>
+                <input id="kvf-prompt" class="kvf-input" type="number" value="4096" min="32" max="131072" step="128" />
+              </div>
+              <div class="kvf-field">
+                <div class="kvf-label-row"><label class="kvf-label" for="kvf-output">Output Tokens</label></div>
+                <input id="kvf-output" class="kvf-input" type="number" value="512" min="8" max="16384" step="32" />
+              </div>
+            </div>
+
+            <div class="kvf-field">
+              <div class="kvf-label-row"><label class="kvf-label" for="kvf-rps">Target Arrival Rate (req/s)</label></div>
+              <input id="kvf-rps" class="kvf-input" type="number" value="3.5" min="0.1" max="500" step="0.5" />
+            </div>
+
+            <div class="kvf-field">
+              <div class="kvf-label-row">
+                <span class="kvf-label">Arrival Burstiness</span>
+                <span id="kvf-burstiness-val" class="kvf-value-pill">c_a² = 4.0</span>
+              </div>
+              <div class="kvf-seg" id="kvf-burst-seg" role="group" aria-label="Burstiness presets">
+                <button type="button" data-val="0">Unif 0</button>
+                <button type="button" data-val="1">Pois 1</button>
+                <button type="button" data-val="4" class="active">Burst 4</button>
+                <button type="button" data-val="9">Peak 9</button>
+              </div>
+              <input id="kvf-burstiness" class="kvf-range" type="range" min="0" max="12" step="0.5" value="4" aria-label="Burstiness squared CV" />
+              <div class="kvf-range-hints"><span>Smooth (0)</span><span>Production RAG (4)</span><span>Spiky Agents (12)</span></div>
+            </div>
+
+            <div class="kvf-field">
+              <div class="kvf-label-row">
+                <label class="kvf-label" for="kvf-prefix">Aligned Prefix Cache Hit</label>
+                <span id="kvf-prefix-val" class="kvf-value-pill">50%</span>
+              </div>
+              <input id="kvf-prefix" class="kvf-range" type="range" min="0" max="0.95" step="0.05" value="0.5" />
+              <div class="kvf-range-hints"><span>0% (Uncached)</span><span>50%</span><span>95% (Shared Sys)</span></div>
+            </div>
+          </div>
+
+          <div class="kvf-card">
+            <div class="kvf-card-head">
+              <h2 class="kvf-card-eyebrow"><span class="kvf-step-num">03</span> SLA Guardrails</h2>
+              <span class="kvf-card-meta">p99 targets</span>
+            </div>
+            <div class="kvf-grid-2">
+              <div class="kvf-field">
+                <div class="kvf-label-row"><label class="kvf-label" for="kvf-sla-ttft">p99 TTFT (ms)</label></div>
+                <input id="kvf-sla-ttft" class="kvf-input" type="number" value="800" min="50" max="30000" step="50" />
+              </div>
+              <div class="kvf-field">
+                <div class="kvf-label-row"><label class="kvf-label" for="kvf-sla-tpot">p99 TPOT (ms)</label></div>
+                <input id="kvf-sla-tpot" class="kvf-input" type="number" value="40" min="5" max="1000" step="5" />
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <section class="kvf-results" aria-live="polite">
+          <div id="kvf-error" class="kvf-error-bar" hidden></div>
+
+          <div id="kvf-verdict" class="kvf-verdict kvf-verdict-pass">
+            <div class="kvf-verdict-main">
+              <span id="kvf-verdict-tag" class="kvf-verdict-tag">Evaluating</span>
+              <p id="kvf-verdict-text" class="kvf-verdict-text">Initializing kvfit WebAssembly engine…</p>
+            </div>
+            <span id="kvf-verdict-delta" class="kvf-verdict-delta">—</span>
+          </div>
+
+          <div id="kvf-warnings" class="kvf-warning-bar" hidden></div>
+
+          <div class="kvf-kpis">
+            <div class="kvf-kpi">
+              <span class="kvf-kpi-label">Available KV Pool</span>
+              <span id="kvf-kpi-kv" class="kvf-kpi-value">—</span>
+              <span id="kvf-kpi-blocks" class="kvf-kpi-sub">—</span>
+            </div>
+            <div class="kvf-kpi">
+              <span class="kvf-kpi-label">Bursty Safe Ceiling</span>
+              <span id="kvf-kpi-bursty" class="kvf-kpi-value">—</span>
+              <span id="kvf-kpi-uniform" class="kvf-kpi-sub">—</span>
+            </div>
+            <div class="kvf-kpi">
+              <span class="kvf-kpi-label">Minimum Fleet</span>
+              <span id="kvf-kpi-gpus" class="kvf-kpi-value">—</span>
+              <span id="kvf-kpi-cost" class="kvf-kpi-sub">—</span>
+            </div>
+            <div class="kvf-kpi">
+              <span class="kvf-kpi-label">Target p99 TTFT</span>
+              <span id="kvf-kpi-ttft" class="kvf-kpi-value">—</span>
+              <span id="kvf-kpi-preempt" class="kvf-kpi-sub">—</span>
+            </div>
+          </div>
+
+          <div class="kvf-instrument">
+            <div class="kvf-inst-head">
+              <h2 class="kvf-inst-title">Per-GPU VRAM &amp; PagedAttention Block Budget</h2>
+              <span id="kvf-vram-meta" class="kvf-inst-sub">—</span>
+            </div>
+            <div id="kvf-vram-chart" class="kvf-chart-wrap"></div>
+          </div>
+
+          <div class="kvf-instrument">
+            <div class="kvf-inst-head">
+              <h2 class="kvf-inst-title">Uniform vs. Bursty p99 TTFT Saturation Cliff</h2>
+              <span id="kvf-cliff-meta" class="kvf-inst-sub">—</span>
+            </div>
+            <div class="kvf-chart-wrap">
+              <div id="kvf-cliff-chart"></div>
+              <div id="kvf-tooltip" class="kvf-tooltip"></div>
+            </div>
+          </div>
+
+          <div class="kvf-instrument">
+            <div class="kvf-cmd-header">
+              <div class="kvf-tabs" role="tablist" aria-label="Generated commands">
+                <button type="button" class="kvf-tab active" data-tab="vllm">vllm serve</button>
+                <button type="button" class="kvf-tab" data-tab="sglang">sglang.launch_server</button>
+                <button type="button" class="kvf-tab" data-tab="bench">kvfit bench</button>
+                <button type="button" class="kvf-tab" data-tab="json">JSON Summary</button>
+              </div>
+              <button type="button" class="kvf-copy-btn" id="kvf-copy-cmd">Copy</button>
+            </div>
+            <pre id="kvf-code-box" class="kvf-code-box"></pre>
+            <ul id="kvf-rationale" class="kvf-rationale"></ul>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="kvf-footer">
+      <div class="kvf-footer-inner">
+        <div>Built in Rust + WebAssembly by <a href="https://hamminglabs.com" target="_blank" rel="noopener">Hamming Labs</a> · Apache-2.0 · Zero data leaves your browser</div>
+        <div class="kvf-footer-links">
+          <a href="https://hamminglabs.com/open-source/kvfit/" target="_blank" rel="noopener">Overview</a>
+          <a href="https://github.com/HammingLabs/kvfit" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://crates.io/crates/kvfit-cli" target="_blank" rel="noopener">crates.io</a>
+          <a href="https://github.com/HammingLabs/kvfit/tree/main/benchmarks/results/2026-12-20-a100-80gb" target="_blank" rel="noopener">A100 Benchmarks</a>
+        </div>
+      </div>
+    </footer>
+
+    <div id="kvf-modal" class="kvf-modal-backdrop" hidden>
+      <div class="kvf-modal" role="dialog" aria-modal="true" aria-labelledby="kvf-modal-title">
+        <div class="kvf-modal-head">
+          <h3 id="kvf-modal-title">Paste Hugging Face config.json</h3>
+          <button type="button" class="kvf-modal-close" id="kvf-modal-close" aria-label="Close">×</button>
+        </div>
+        <p style="margin:0;font-size:13.5px;color:#526072;line-height:1.5">Paste any Hugging Face <code>config.json</code> (Llama, Qwen3, Gemma-3, DeepSeek MLA, Mistral, Mixtral). Everything is parsed locally inside your browser via WebAssembly — nothing leaves your device.</p>
+        <textarea id="kvf-custom-json" placeholder='{"model_type":"llama","num_hidden_layers":32,"hidden_size":4096,"num_attention_heads":32,"num_key_value_heads":8,"intermediate_size":14336,"vocab_size":128256}'></textarea>
+        <div class="kvf-modal-actions">
+          <button type="button" class="kvf-btn-ghost" id="kvf-modal-cancel">Cancel</button>
+          <button type="button" class="kvf-btn-primary" id="kvf-modal-apply">Analyze config.json</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./kvfit.js"></script>
+  </body>
 </html>
