@@ -1,6 +1,7 @@
 # kvfit
 
 [![CI](https://github.com/HammingLabs/kvfit/actions/workflows/ci.yml/badge.svg)](https://github.com/HammingLabs/kvfit/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/kvfit-cli.svg)](https://crates.io/crates/kvfit-cli)
 [![Release](https://img.shields.io/github/v/release/HammingLabs/kvfit)](https://github.com/HammingLabs/kvfit/releases)
 [![WASM Calculator](https://img.shields.io/badge/Live_Demo-WASM_Calculator-22c55e)](https://hamminglabs.github.io/kvfit/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -17,12 +18,10 @@ kvfit is a Rust CLI and browser WebAssembly tool that reads a model's 2 KB `conf
 
 Try it instantly in your browser (zero install, 106 KB WebAssembly): **[hamminglabs.github.io/kvfit](https://hamminglabs.github.io/kvfit/)**.
 
-Or download a prebuilt macOS/Linux binary from [GitHub Releases](https://github.com/HammingLabs/kvfit/releases), or build from source (Rust 1.80+):
+Or install directly from [crates.io](https://crates.io/crates/kvfit-cli) (Rust 1.80+) or download a prebuilt macOS/Linux binary from [GitHub Releases](https://github.com/HammingLabs/kvfit/releases):
 
 ```bash
-git clone https://github.com/HammingLabs/kvfit.git
-cd kvfit
-cargo install --path crates/kvfit-cli
+cargo install kvfit-cli
 ```
 
 Run an offline capacity check on any laptop — either against a local fixture or any Hugging Face repo ID (fetches only `config.json`, cached in `~/.cache/kvfit/configs/`; export `HF_TOKEN` for gated models):
